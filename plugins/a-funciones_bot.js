@@ -57,6 +57,7 @@ chat.welcome = isEnable
 break
 }
 
+case 'admin':
 case 'admins': {
 if (!m.isGroup) {
 if (!isOwner) {
@@ -199,6 +200,7 @@ throw false
 }
 }
 chat.fRandom = isEnable
+chat.fRandoms = isEnable
 break
 
 case 'reaction':
@@ -244,7 +246,6 @@ throw false
 chat.fOwners = isEnable
 break
 
-case 'juegos':
 case 'games':
 if (m.isGroup) {
 if (!(isAdmin || isOwner)) {
@@ -253,6 +254,16 @@ throw false
 }
 }
 chat.fJuegos = isEnable
+break
+
+case 'jadibot':
+case 'subbots':
+if (!isROwner && !isOwner) {
+global.dfail('owner', m, conn)
+throw false
+}
+bot.fJadi = isEnable
+bot.jadibotmd = isEnable
 break
 
 case 'logos':

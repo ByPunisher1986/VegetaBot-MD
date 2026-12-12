@@ -1,5 +1,3 @@
-import { makeWASocket } from '@whiskeysockets/baileys'
-
 const handler = async (m, { conn, args, text, command, usedPrefix }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })

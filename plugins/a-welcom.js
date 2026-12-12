@@ -1,4 +1,3 @@
-let WAMessageStubType = (await import('@whiskeysockets/baileys')).default;
 import fetch from 'node-fetch';
 import PhoneValidator from '../lib/PhoneValidator.js';
 const phoneValidator = new PhoneValidator();
@@ -38,6 +37,7 @@ return jid.split('@')[0];
 
 export async function before(m, { conn, participants, groupMetadata }) {
 if (!m.messageStubType || !m.isGroup) return true;
+if (!Array.isArray(m.messageStubParameters) || !m.messageStubParameters.length) return true;
 
 let imgWelcome = 'https://od.lk/s/NTZfNDg0OTg3Mzlf/GokuBotWelcome.jpg';
 let imgBye = 'https://od.lk/s/NTZfNDc2MzMxMDJf/menu2_GokuBot.jpg';
@@ -51,7 +51,8 @@ let whoRaw = m.messageStubParameters[0];
 let who = resolveLidToJid(whoRaw);
 let userName = await getUserName(conn, who);
 
-let total = groupMetadata.participants.length;
+let total = Array.isArray(participants) ? participants.length : (groupMetadata?.participants?.length || 0);
+const quotedOpt = global.fkontak ? { quoted: global.fkontak } : {};
 
 if (chat.welcome && m.messageStubType === 27) {
 await conn.sendMessage(m.chat, {
@@ -73,7 +74,7 @@ caption: `
 
 > ${textbot}`.trim(),
 mentions: getMentionedJid()
-}, { quoted: fkontak });
+}, quotedOpt);
 }
 
 if (chat.welcome && (m.messageStubType === 28 || m.messageStubType === 32)) {
@@ -102,6 +103,6 @@ caption: `
 
 > ${textbot}`.trim(),
 mentions: getMentionedJid()
-}, { quoted: fkontak });
+}, quotedOpt);
 }
 }

@@ -1,7 +1,7 @@
 import chalk from 'chalk'
 import fetch from 'node-fetch'
 import ws from 'ws'
-let WAMessageStubType = (await import('@whiskeysockets/baileys')).default
+import { WAMessageStubType } from '@whiskeysockets/baileys'
 import { readdirSync, unlinkSync, existsSync, promises as fs, rmSync } from 'fs'
 import path from 'path'
 
@@ -27,14 +27,18 @@ admingp = `*[ @${m.messageStubParameters[0] && m.messageStubParameters[0].split 
 noadmingp = `*[ @${m.messageStubParameters[0] && m.messageStubParameters[0].split ? m.messageStubParameters[0].split`@`[0] : '@user_toru'} ]* Fue descartado como administrador grupal.`
 
 if (chat.detect && m.messageStubType == 2) {
-const uniqid = (m.isGroup ? m.chat : m.sender)
-const sessionPath = './Sessions/'
+const uniqid = (m.isGroup ? m.chat : m.sender).split('@')[0]
+const sessionPath = global.sessions || './Sessions/Principal'
+if (existsSync(sessionPath)) {
 for (const file of await fs.readdir(sessionPath)) {
 if (file.includes(uniqid)) {
-await fs.unlink(path.join(sessionPath, file))
+const fullPath = path.join(sessionPath, file)
+const st = await fs.stat(fullPath).catch(() => null)
+if (st?.isFile()) {
+await fs.unlink(fullPath)
 console.log(`${chalk.yellow.bold('[ Archivo Eliminado ]')} ${chalk.greenBright(`'${file}'`)}\n` +
 `${chalk.blue('(Session PreKey)')} ${chalk.redBright('que provoca el "undefined" en el chat')}`
-)}}
+)}}}}
 
 } else if (chat.detect && m.messageStubType == 21) {
 await this.sendMessage(m.chat, { text: nombre, mentions: [m.sender] }, m)  
@@ -66,7 +70,7 @@ export default handler
 
 
 /*
-let WAMessageStubType = (await import('@whiskeysockets/baileys')).default
+import { WAMessageStubType } from '@whiskeysockets/baileys'
 import chalk from 'chalk'
 import fs from 'fs'
 import axios from 'axios'

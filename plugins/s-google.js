@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 import axios from 'axios';
-let handler = async (m, { text, usedPrefix, command }) => {
+let handler = async (m, { conn, text, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ búsquedas ]* estan desactivados...` }, { quoted: m })
 }

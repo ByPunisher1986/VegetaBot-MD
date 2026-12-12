@@ -1,5 +1,5 @@
 import fetch from 'node-fetch'
-let handler = async (m, { text, usedPrefix, command }) => {
+let handler = async (m, { conn, text, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ búsquedas ]* estan desactivados...` }, { quoted: m })
 }
@@ -7,7 +7,7 @@ return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ búsquedas ]* 
 if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione una busqueda en npmjs.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* yt-search` }, { quoted: m })
 try {
 await m.react("⏰")
-let res = await fetch(`http://registry.npmjs.com/-/v1/search?text=${text}`)
+let res = await fetch(`https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(text)}`)
 let { objects } = await res.json()
 let toru = objects.slice(0, 10)
 if (!toru.length) return conn.sendMessage(m.chat, { text: `No se han encontrado resultados...` }, { quoted: m })

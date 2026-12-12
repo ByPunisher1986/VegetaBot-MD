@@ -1,6 +1,5 @@
 import fetch from 'node-fetch';
-import baileys from '@whiskeysockets/baileys';
-const { generateWAMessageContent, generateWAMessageFromContent, proto } = baileys;
+import { generateWAMessageContent, generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
 
 let handler = async (m, { conn, text, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {

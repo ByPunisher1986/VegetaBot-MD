@@ -1,8 +1,5 @@
 import speed from 'performance-now'
 import moment from 'moment-timezone'
-import { cpus as _cpus, totalmem, freemem, platform, hostname } from 'os'
-import { exec, execSync } from 'child_process'
-import { sizeFormatter } from 'human-readable'
 import os from 'os'
 import fetch from 'node-fetch'
 
@@ -26,12 +23,12 @@ const uptimeFormatted = `${hours}h ${minutes}m ${seconds}s`
 
 let totalUsers = Object.keys(global.db.data.users).length
 let totalChats = Object.keys(global.db.data.chats).length
-let totalBots = global.conns.filter(conn => conn.user && conn.ws.socket && conn.ws.socket.readyState !== 3).length
+let totalBots = (global.conns || []).filter(c => c.user && c.ws?.socket && c.ws.socket.readyState !== 3).length
 
 const usedRAM = (process.memoryUsage().heapUsed / 1024 / 1024 / 1024).toFixed(2)
 const totalRAM = (os.totalmem() / 1024 / 1024 / 1024).toFixed(2)
 const freeRAM = (os.freemem() / 1024 / 1024 / 1024).toFixed(2)
-const cpu = os.cpus()[0]
+const cpu = os.cpus()[0] || { model: 'Desconocido', speed: 0 }
 const cpuModel = cpu.model.split('@')[0].trim()
 const cpuSpeed = (cpu.speed / 1000).toFixed(2)
 const cores = os.cpus().length
@@ -42,10 +39,12 @@ const hostname = os.hostname()
 const loadAvg = os.loadavg().map(n => n.toFixed(2)).join(', ')
 const fechaHora = moment().tz('America/Buenos_Aires').format('YYYY/MM/DD, h:mm:ss A')
 
-const thumb = Buffer.from(await (await fetch(`${global.toruImg}`)).arrayBuffer())
+let thumb = null
+try {
+const thumbUrl = global.toruImg || global.gokuImg
+if (thumbUrl) thumb = Buffer.from(await (await fetch(thumbUrl)).arrayBuffer())
+} catch {}
 
-exec('neofetch --stdout', async (error, stdout) => {
-let sysInfo = stdout.toString('utf-8').replace(/Memory:/, 'Ram:')
 let response = `· ┄ · ⊸ 𔓕 *Status  :  Test*
 ＃ Servidores : *${totalBots || "0"}*
 ⎋ R. usuarios : *${totalUsers.toLocaleString()}*
@@ -75,6 +74,7 @@ let response = `· ┄ · ⊸ 𔓕 *Status  :  Test*
 await conn.sendMessage(m.chat, {
 text: response,
 mentions: [m.sender],
+...(thumb ? {
 contextInfo: {
 externalAdReply: {
 title: botname,
@@ -83,8 +83,7 @@ thumbnail: thumb,
 sourceUrl: null,
 mediaType: 1,
 renderLargerThumbnail: false
-}}}, { quoted: m })
-})
+}}} : {})}, { quoted: m })
 }
 
 

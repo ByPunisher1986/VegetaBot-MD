@@ -9,7 +9,7 @@ import chalk from 'chalk'
 import fetch from 'node-fetch'
 
 /**
- * @type {import('@adiwajshing/baileys')}
+ * @type {import('@whiskeysockets/baileys')}
  */
 const baileys = await import('@whiskeysockets/baileys')
 const {proto, jidNormalizedUser, areJidsSameUser} = baileys
@@ -26,11 +26,14 @@ resolve()
 
 /**
  * Handle messages upsert
- * @param {import('@adiwajshing/baileys').BaileysEventMap<unknown>['messages.upsert']} groupsUpdate
+ * @param {import('@whiskeysockets/baileys').BaileysEventMap['messages.upsert']} chatUpdate
  */
 export async function handler(chatUpdate) {
 this.msgqueque = this.msgqueque || []
 this.uptime = this.uptime || Date.now()
+if (this.user?.id && !this.user.jid) {
+this.user.jid = this.decodeJid(this.user.id)
+}
 if (!chatUpdate) {
 return
 }
@@ -219,6 +222,7 @@ if (!("fPremium" in chat)) chat.fPremium = false
 if (!("fModers" in chat)) chat.fModers = false
 if (!("fAdminbot" in chat)) chat.fAdminbot = false
 if (!("fGrupos" in chat)) chat.fGrupos = true
+if (!("fRandom" in chat)) chat.fRandom = true
 if (!("fRandoms" in chat)) chat.fRandoms = true
 if (!("fUtils" in chat)) chat.fUtils = true
 if (!("fReaction" in chat)) chat.fReaction = true
@@ -263,6 +267,7 @@ fPremium: false,
 fModers: false,
 fAdminbot: false,
 fGrupos: true,
+fRandom: true,
 fRandoms: true,
 fUtils: true,
 fReaction: true,
@@ -285,10 +290,10 @@ if (settings) {
 if (!("self" in settings)) settings.self = false
 if (!("restrict" in settings)) settings.restrict = true
 if (!("fJadi" in settings)) settings.fJadi = false
+if (!("jadibotmd" in settings)) settings.jadibotmd = false
 if (!("fPrivado" in settings)) settings.fPrivado = false
 if (!('autoread' in settings)) settings.autoread = false
 if (!('autoread2' in settings)) settings.autoread2 = false
-if (!('restrict' in settings)) settings.restrict = false
 if (!('fTemporal' in settings)) settings.fTemporal = false
 if (!('fCountrys' in settings)) settings.fCountrys = false
 if (!('antiCall' in settings)) settings.antiCall = true
@@ -309,10 +314,10 @@ global.db.data.settings[this.user.jid] = {
 self: false,
 restrict: true,
 fJadi: false,
+jadibotmd: false,
 fPrivado: false,
 autoread: false,
-iautoread2: false,
-restrict: false,
+autoread2: false,
 fTemporal: false,
 fCountrys: false,
 antiCall: true,
@@ -348,12 +353,16 @@ prefix = new RegExp('^' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$
 } else {
 prefix = new RegExp('') // Permite comandos sin prefijo
 }
-const detectwhat = m.sender.includes('@lid') ? '@lid' : '@s.whatsapp.net'
-const isROwner = [...global.owner.map((number) => number)].map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
+const senderNumbers = [m.sender, m.key?.participantAlt, m.key?.remoteJidAlt]
+  .filter(Boolean)
+  .map((j) => String(this.decodeJid(j)).split('@')[0].replace(/[^0-9]/g, ''))
+  .filter(Boolean)
+const ownerNumbers = global.owner.map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
+const modNumbers = global.mods.map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
+const isROwner = senderNumbers.some((n) => ownerNumbers.includes(n))
 const isOwner = isROwner || m.fromMe
-const isMods = isOwner || global.mods.map((v) => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
-//const isPrems = isROwner || global.prems.map(v => v.replace(/[^0-9]/g, '') + detectwhat).includes(m.sender)
-const isPrems = isROwner || global.db.data.users[m.sender].premiumTime > 0
+const isMods = isOwner || senderNumbers.some((n) => modNumbers.includes(n))
+const isPrems = isROwner || (global.db.data.users[m.sender]?.premiumTime || 0) > 0
 
 if (opts['queque'] && m.text && !(isMods || isPrems)) {
 let queque = this.msgqueque,
@@ -461,8 +470,9 @@ __filename
 })
 } catch (e) {
 console.error(e)
-for (let [jid] of global.owner.filter((number, _, isDeveloper) => isDeveloper && number)) {
-let data = (await conn.onWhatsApp(jid))[0] || {}
+for (const number of global.owner) {
+const jid = String(number).replace(/[^0-9]/g, '') + '@s.whatsapp.net'
+const data = (await this.onWhatsApp(jid).catch(() => []))?.[0] || {}
 if (data.exists)
 m.reply(`../plugins/${name} » [ ${m.sender} ] » ${m.text}\n\`\`\`${format(e)}\`\`\`\n`.trim(), data.jid)
 }
@@ -556,9 +566,9 @@ chat?.isBanned &&
 )
 return
 if (m.text && user.banned && !isROwner) {
-if (user.antispam > 2) return
+if ((user.antispam || 0) > 2) return
 m.reply(`Estas baneado...`)
-user.antispam++
+user.antispam = (user.antispam || 0) + 1
 return
 }
 if (user.antispam2 && isROwner) return
@@ -673,8 +683,9 @@ let key = global.APIs[api].key
 if (key) text = text.replace(new RegExp(key, 'g'), 'Admin')
 }
 if (e.name)
-for (let [jid] of global.owner.filter((number, _, isDeveloper) => isDeveloper && number)) {
-let data = (await conn.onWhatsApp(jid))[0] || {}
+for (const number of global.owner) {
+const jid = String(number).replace(/[^0-9]/g, '') + '@s.whatsapp.net'
+const data = (await this.onWhatsApp(jid).catch(() => []))?.[0] || {}
 if (data.exists)
 m.reply(`[ ${name} ] » ${m.sender} » ${m.text}\n\`\`\`${format(e)}\`\`\`\n`.trim(), data.jid )
 }
@@ -705,10 +716,10 @@ let user,
 stats = global.db.data.stats
 if (m) {
 let utente = global.db.data.users[m.sender]
-if (utente.muto == true) {
+if (utente?.muto == true) {
 let bang = m.key.id
 let cancellazzione = m.key.participant
-await conn.sendMessage(m.chat, {
+await this.sendMessage(m.chat, {
 delete: {
 remoteJid: m.chat,
 fromMe: false,
@@ -758,7 +769,7 @@ if (opts['autoread']) await this.readMessages([m.key])
 if (settingsREAD.autoread2) await this.readMessages([m.key])
 //if (settingsREAD.autoread2 == 'true') await this.readMessages([m.key])
 
-if (db.data.chats[m.chat].reaction && m.text.match(/(ción|dad|aje|oso|izar|mente|pero|tion|age|ous|ate|and|but|ify)/gi)) {
+if (global.db.data?.chats?.[m.chat]?.reaction && typeof m.text === 'string' && m.text.match(/(ción|dad|aje|oso|izar|mente|pero|tion|age|ous|ate|and|but|ify)/gi)) {
 let emot = pickRandom(['🥵', '🥶', '🥳', '📍', '🐟', '🔥', '⏰', '⚔️', '✅' ])
 if (!m.fromMe) return this.sendMessage(m.chat, {react: {text: emot, key: m.key}})
 }
@@ -771,10 +782,10 @@ return list[Math.floor(Math.random() * list.length)]
 
 /**
  * Handle groups update
- * @param {import('@adiwajshing/baileys').BaileysEventMap<unknown>['groups.update']} groupsUpdate
+ * @param {import('@whiskeysockets/baileys').BaileysEventMap['groups.update']} groupsUpdate
  */
 export async function groupsUpdate(groupsUpdate) {
-if (opts['self'] && !isOwner && !isROwner) return
+if (opts['self']) return
 for (const groupUpdate of groupsUpdate) {
 const id = groupUpdate.id
 if (!id) continue
@@ -791,7 +802,7 @@ await this.sendMessage(id, {text, mentions: this.parseMention(text)})
 }
 
 export async function callUpdate(callUpdate) {
-let isAnticall = global.db.data.settings[this.user.jid].antiCall
+let isAnticall = global.db.data?.settings?.[this.user?.jid]?.antiCall
 if (!isAnticall) return
 for (let nk of callUpdate) {
 if (nk.isGroup == false) {

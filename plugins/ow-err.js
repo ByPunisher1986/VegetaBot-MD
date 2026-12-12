@@ -1,7 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 
-var handler = async (m, { usedPrefix, command }) => {
+var handler = async (m, { conn, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fOwners && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ owners ]* estan desactivados...` }, { quoted: m })
 }

@@ -1,6 +1,4 @@
 import fetch from 'node-fetch'
-import baileys from '@whiskeysockets/baileys'
-const { generateWAMessageFromContent, proto } = baileys
 let handler = async (m, { conn }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
