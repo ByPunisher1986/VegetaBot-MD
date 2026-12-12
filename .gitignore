@@ -1,0 +1,9 @@
+node_modules/
+Sessions/
+database.json
+.env
+*.log
+npm-debug.log*
+tmp/*
+!tmp/goku.php
+tmp-repo/
