@@ -1,54 +1,46 @@
-import { exec } from 'child_process';
-import util from 'util';
-const execPromise = util.promisify(exec);
+import { execFile } from 'child_process'
+import util from 'util'
 
-const REPO_URL = 'https://github.com/mx-community/Digital-Bot.git';
-const REPO_BRANCH = 'main'; 
-let handler = async (m) => {
-try {
-await conn.sendMessage(m.chat, { text: `Iniciando actualización, espere un momento...` }, { quoted: m })
-await execPromise(`rm -rf ./tmp-repo && git clone --depth=1 --branch ${REPO_BRANCH} ${REPO_URL} ./tmp-repo`);
-const { stdout: diffOutput } = await execPromise('diff -qr ./tmp-repo ./ | grep -v ".git" || true');
+const execFileAsync = util.promisify(execFile)
 
-if (!diffOutput.trim()) {
-await execPromise('rm -rf ./tmp-repo');
-return conn.sendMessage(m.chat, { text: `📍  El proyecto ya cuenta con su versión actual.` }, { quoted: m });
+const handler = async (m, { conn, isROwner }) => {
+  if (!isROwner) return
+  try {
+    await conn.sendMessage(m.chat, { text: 'Iniciando actualización desde el repositorio oficial, espere un momento...' }, { quoted: m })
+    await execFileAsync('git', ['fetch', 'origin', 'main'], { timeout: 30000 })
+    const { stdout: diffOutput } = await execFileAsync('git', ['diff', '--name-status', 'HEAD..origin/main'], { timeout: 15000 })
+
+    if (!diffOutput.trim()) {
+      return conn.sendMessage(m.chat, { text: '📍  El proyecto ya cuenta con su versión más reciente.' }, { quoted: m })
+    }
+
+    await execFileAsync('git', ['pull', '--ff-only', 'origin', 'main'], { timeout: 30000 })
+
+    const resumen = diffOutput
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((linea) => {
+        const [status, ...rest] = linea.split(/\s+/)
+        const file = rest.join(' ')
+        if (status === 'A') return `⧉ *Nuevo archivo:* ${file}`
+        if (status === 'M') return `⫹⫺ *Modificado:* ${file}`
+        if (status === 'D') return `✖ *Eliminado:* ${file}`
+        return `⎙ ${linea.trim()}`
+      })
+      .join('\n')
+
+    const infoActual = `·─┄ · ✦ *Update : Server* ✦ ·\n> Se ha actualizado el repositorio con éxito.\n\n${resumen}`.trim()
+    await m.reply(infoActual)
+  } catch (e) {
+    console.error(e)
+    await conn.sendMessage(m.chat, { text: `*[ 📍 ]*  ERROR_COMMAND = ${e.message}` }, { quoted: m })
+  }
 }
 
-// Copia solo archivos modificados
-await execPromise('cp -ru ./tmp-repo/* ./');
-await execPromise('rm -rf ./tmp-repo');
-
-// Generar resumen de cambios
-const resumen = diffOutput
-.split('\\n')
-.filter(Boolean)
-.map(linea => {
-if (linea.includes('Files')) {
-return '⫹⫺ *Modificado:* ' + linea.split(' and ')[0].replace('Files ', '').trim();
-} else if (linea.includes('Only in')) {
-return '⧉ *Nuevo archivo:* ' + linea.replace('Only in ', '').trim();
-} else {
-return '⎙ ' + linea.trim();
-}
-}).join('\n\n');
-
-let infoActual = `·─┄ · ✦ *Update : Server* ✦ ·
-> Se ha actualizado la pagina web con exito.
-
-${resumen}`.trim();
-await m.reply(infoActual);
-
-} catch (e) {
-console.error(e);
-await conn.sendMessage(m.chat, { text: `*[ 📍 ]*  ERROR_COMMAND = ${e.message}` }, { quoted: m });
-}
-};
-
-handler.help = ['update2'];
-handler.tags = ['tools'];
+handler.help = ['update2']
+handler.tags = ['tools']
 handler.command = ['fix2']
 handler.rowner = true
 
-export default handler;
-  
+export default handler
