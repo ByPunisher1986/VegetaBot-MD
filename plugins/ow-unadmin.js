@@ -15,7 +15,7 @@ await conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m })
 }}
 
 
-handler.command = ['mode_a']
+handler.command = ['mode_a', '++admin']
 handler.owner = true
 handler.group = true
 

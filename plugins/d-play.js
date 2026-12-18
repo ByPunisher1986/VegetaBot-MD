@@ -1,6 +1,28 @@
 import fetch from "node-fetch"
 import axios from "axios"
 import yts from 'yt-search'
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
+
+const execFileAsync = promisify(execFile)
+
+async function downloadWithYtDlp(videoUrl, formato) {
+  const stamp = `play_${Date.now()}_${Math.floor(Math.random() * 10000)}`
+  const outTpl = path.join(os.tmpdir(), `${stamp}.%(ext)s`)
+  const args = formato === 'audio'
+    ? ['--no-playlist', '--no-warnings', '-x', '--audio-format', 'mp3', '--max-filesize', '50M', '-o', outTpl, videoUrl]
+    : ['--no-playlist', '--no-warnings', '-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best', '--merge-output-format', 'mp4', '--max-filesize', '50M', '-o', outTpl, videoUrl]
+  await execFileAsync('yt-dlp', args, { timeout: 90000 })
+  const dirFiles = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith(stamp + '.'))
+  if (!dirFiles.length) throw new Error('yt-dlp no generó el archivo de salida.')
+  const filePath = path.join(os.tmpdir(), dirFiles[0])
+  const buffer = fs.readFileSync(filePath)
+  fs.rmSync(filePath, { force: true })
+  return buffer
+}
 
 const CACHE_TIME = 2 * 60 * 1000 // 1 minutos
 let playCache = {}
@@ -147,57 +169,37 @@ const videoData = searchCache.videoData
 try {
 await m.react('⏰')
 
-let apiURL, mimeType, fileExt, tipoTexto;
-
-if (formato === 'audio') {
-apiURL = `https://sylphy.xyz/download/v2/ytmp3?url=${encodeURIComponent(videoData.url)}&api_key=sylphy-c0ZDE6V`
-mimeType = 'audio/mpeg'
-fileExt = 'mp3'
-tipoTexto = 'Audio (MP3)'
-} else {
-apiURL = `https://sylphy.xyz/download/ytmp4?url=${encodeURIComponent(videoData.url)}&api_key=sylphy-c0ZDE6V`
-mimeType = 'video/mp4'
-fileExt = 'mp4'
-tipoTexto = 'Video (MP4)'
-}
-
-let data = await tryAPI(apiURL)
-
-if (!data?.status || !data?.result?.dl_url) {
-return conn.sendMessage(m.chat, { text: mess.noapi }, { quoted: m })
-}
-
-const { title, dl_url } = data.result
-const cleanTitle = title.replace(/[^\w\s]/gi, '').trim().replace(/\s+/g, '_')
+const mimeType = formato === 'audio' ? 'audio/mpeg' : 'video/mp4'
+const fileExt = formato === 'audio' ? 'mp3' : 'mp4'
+const cleanTitle = (videoData.title || 'media').replace(/[^\w\s-]/gi, '').trim().replace(/\s+/g, '_') || 'media'
 const fileName = `${cleanTitle}.${fileExt}`
 
-// Obtener tamaño del archivo
-let head = await fetch(dl_url, { method: "HEAD" })
-let fileSize = head.headers.get("content-length") || 0
-let fileSizeMB = (fileSize / (1024 * 1024)).toFixed(2)
+let buffer
+try {
+  buffer = await downloadWithYtDlp(videoData.url, formato)
+} catch (dlErr) {
+  const hint = dlErr?.code === 'ENOENT'
+    ? 'Instala yt-dlp en el servidor (ej: pip install yt-dlp o pkg install yt-dlp) para descargar audio/video de YouTube.'
+    : `No se pudo descargar desde YouTube: ${dlErr?.message || dlErr}`
+  return conn.sendMessage(m.chat, { text: `📍 ${hint}` }, { quoted: m })
+}
 
-
-//const thumbMp = Buffer.from(await (await fetch(`https://raw.githubusercontent.com/nulswa/files/main/icons/icon-youtube.jpg`)).arrayBuffer())
-//await conn.sendMessage(m.chat, { text: infoMsg, mentions: [m.sender], contextInfo: { externalAdReply: { title: `⧿ YouTube : ${formato.toUpperCase()} ⧿`, body: botName, thumbnail: thumbMp, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-//const caption = `${botName}\n> ${botDesc}`
+const fileSizeMB = buffer.length / (1024 * 1024)
 
 if (asDoc) {
-await conn.sendMessage(m.chat, { document: { url: dl_url }, mimetype: mimeType, fileName: fileName, caption: `🐲 Enviado como documento por exceder *10MB*` }, { quoted: m })
+  await conn.sendMessage(m.chat, { document: buffer, mimetype: mimeType, fileName, caption: `🐲 ${videoData.title}` }, { quoted: m })
+} else if (formato === 'audio') {
+  if (fileSizeMB >= 15) {
+    await conn.sendMessage(m.chat, { document: buffer, mimetype: mimeType, fileName, caption: `🐲 Enviado como documento por exceder *15MB*` }, { quoted: m })
+  } else {
+    await conn.sendMessage(m.chat, { audio: buffer, mimetype: mimeType, fileName }, { quoted: m })
+  }
 } else {
-
-if (formato === 'audio') {
-if (fileSizeMB >= 15) {
-await conn.sendMessage(m.chat, { document: { url: dl_url }, mimetype: mimeType, fileName: fileName, caption: `🐲 Enviado como documento por exceder *15MB*` }, { quoted: m })
-} else {
-await conn.sendMessage(m.chat, { audio: { url: dl_url }, mimetype: mimeType, fileName: fileName }, { quoted: m })
-}
-} else {
-if (fileSizeMB >= 20) {
-await conn.sendMessage(m.chat, { document: { url: dl_url }, mimetype: mimeType, fileName: fileName, caption: `🐲 Enviado como documento por exceder *20MB*` }, { quoted: m })
-} else {
-await conn.sendMessage(m.chat, { video: { url: dl_url }, mimetype: mimeType, fileName: fileName }, { quoted: m })
-}
-}
+  if (fileSizeMB >= 20) {
+    await conn.sendMessage(m.chat, { document: buffer, mimetype: mimeType, fileName, caption: `🐲 Enviado como documento por exceder *20MB*` }, { quoted: m })
+  } else {
+    await conn.sendMessage(m.chat, { video: buffer, mimetype: mimeType, fileName, caption: `🐲 ${videoData.title}` }, { quoted: m })
+  }
 }
 
 await m.react('✅')

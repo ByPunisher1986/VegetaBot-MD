@@ -5,7 +5,8 @@ return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* esta
 
 try {
 switch (command) {
-case 'g-img': {
+case 'g-img':
+case 'img+': {
 const q = m.quoted || m
 const mime = (q.msg || q).mimetype || ''
 if (!/image\/(png|jpe?g)/.test(mime)) return conn.sendMessage(m.chat, { text: `ᗢ Responda a una imagen.` }, { quoted: m })
@@ -17,7 +18,8 @@ await m.react('✅')
 conn.sendMessage(m.chat, { text: `✓  Se ha modificado el perfil grupal con exito.` }, { quoted: m })
 break
 }
-case 'g-desc': {
+case 'g-desc':
+case 'desc+': {
 if (!args.length) return conn.sendMessage(m.chat, { text: `ᗢ Realice una descripción nueva.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Nueva descripción.` }, { quoted: m })
 await m.react('⏰')
 await conn.groupUpdateDescription(m.chat, args.join(' '))
@@ -25,7 +27,8 @@ await m.react('✅')
 conn.sendMessage(m.chat, { text: `✓  Se ha configurado la descripción grupal con exito.\n- Los cambios pueden verlo en la descripción grupal.` }, { quoted: m })
 break
 }
-case 'g-name': {
+case 'g-name':
+case 'name+': {
 if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Escriba el nuevo nombre grupal.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Nuevo nombre` }, { quoted: m })
 await m.react('⏰')
 await conn.groupUpdateSubject(m.chat, text)
@@ -36,7 +39,7 @@ break
 await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })
 }}
 
-handler.command = ['g-img', 'g-desc', 'g-name']
+handler.command = ['g-img', 'g-desc', 'g-name', 'img+', 'desc+', 'name+']
 handler.group = true
 handler.admin = true
 handler.botAdmin = true

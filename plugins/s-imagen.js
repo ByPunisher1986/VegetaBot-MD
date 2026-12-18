@@ -1,4 +1,5 @@
 import axios from 'axios'
+import * as cheerio from 'cheerio'
 import { generateWAMessageFromContent, generateWAMessage, delay as waDelay } from '@whiskeysockets/baileys'
 const handler = async (m, { conn, text, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
@@ -58,20 +59,44 @@ handler.command = ['imagen', 'image']
 export default handler
 
 function getGoogleImageSearch(query) {
-const apis = [`https://api.delirius.store/search/gimage?query=${encodeURIComponent(query)}`, `https://api.siputzx.my.id/api/images?query=${encodeURIComponent(query)}`]
-return { getAll: async () => {
-for (const url of apis) {
-try {
-const res = await axios.get(url)
-const data = res.data
-if (Array.isArray(data?.data)) {
-const urls = data.data.map(d => d.url).filter(u => typeof u === 'string' && u.startsWith('http'))
-if (urls.length) return urls
-}} catch {}
+  return {
+    getAll: async () => {
+      const urls = []
+      try {
+        const res = await axios.get('https://www.bing.com/images/search', {
+          params: { q: query, form: 'HDRSC2' },
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
+          timeout: 12000,
+        })
+        const $ = cheerio.load(res.data)
+        $('a.iusc').each((_, el) => {
+          const mAttr = $(el).attr('m')
+          if (!mAttr) return
+          try {
+            const parsed = JSON.parse(mAttr)
+            if (typeof parsed?.murl === 'string' && /^https?:\/\//i.test(parsed.murl)) {
+              urls.push(parsed.murl)
+            }
+          } catch {}
+        })
+      } catch {}
+      if (urls.length) return [...new Set(urls)]
+      try {
+        const res = await axios.get('https://commons.wikimedia.org/w/api.php', {
+          params: { action: 'query', generator: 'search', gsrsearch: query, gsrnamespace: 6, gsrlimit: 10, prop: 'imageinfo', iiprop: 'url', format: 'json' },
+          timeout: 10000,
+        })
+        const pages = Object.values(res.data?.query?.pages || {})
+        for (const p of pages) {
+          const u = p?.imageinfo?.[0]?.url
+          if (typeof u === 'string' && /\.(jpe?g|png|webp)(\?|$)/i.test(u)) urls.push(u)
+        }
+      } catch {}
+      return [...new Set(urls)]
+    },
+    async getRandom() {
+      const all = await this.getAll()
+      return all[Math.floor(Math.random() * all.length)] || null
+    },
+  }
 }
-return []
-},
-getRandom: async () => {
-const all = await this.getAll()
-return all[Math.floor(Math.random() * all.length)] || null
-}}}

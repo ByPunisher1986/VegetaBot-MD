@@ -1,4 +1,24 @@
 import fetch from 'node-fetch'
+import axios from 'axios'
+import * as cheerio from 'cheerio'
+import mime from 'mime-types'
+
+async function scrapeMediafire(url) {
+  const { data: html } = await axios.get(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
+    timeout: 15000,
+  })
+  const $ = cheerio.load(html)
+  const fileUrl = $('#downloadButton').attr('href') || $('a.input.popsok').attr('href')
+  if (!fileUrl || !/^https?:\/\//i.test(fileUrl)) {
+    throw new Error('No se encontró el enlace directo de descarga en MediaFire.')
+  }
+  const fileTitle = $('.dl-btn-label').attr('title') || $('.filename').first().text().trim() || decodeURIComponent(fileUrl.split('/').pop()?.split('?')[0] || 'archivo')
+  const sizeMatch = $('#downloadButton').text().match(/\(([^)]+)\)/)
+  const fileSize = sizeMatch?.[1]?.trim() || $('.details li').first().text().trim() || 'Desconocido'
+  const fileMime = mime.lookup(fileTitle) || 'application/octet-stream'
+  return { fileUrl, fileTitle, fileSize, fileMime }
+}
 
 let handler = async (m, {conn, args, usedPrefix, command}) => {
 if (!global.db.data.chats[m.chat].fDescargas && m.isGroup) {
@@ -11,17 +31,7 @@ const url = args[0]
 if (!/^https?:\/\/(www\.)?mediafire\.com/i.test(url)) return conn.sendMessage(m.chat, { text: `El enlace ingresado no es válido.` }, { quoted: m })
 await m.react('⏰')
 try {
-const api = `https://api.delirius.store/download/mediafire?url=${encodeURIComponent(url)}`
-const res = await fetch(api)
-if (!res.ok) throw new Error(`Error de la API: ${res.status} ${res.statusText}`)
-const json = await res.json()
-const data = json?.data || json?.result || json
-const fileUrl = data?.url || data?.link || data?.download || data?.dl || data?.download_url
-const fileTitle = data?.title || data?.filename || data?.name || 'archivo'
-const fileSize = data?.size || data?.filesize || 'Desconocido'
-const fileMime = data?.mime || data?.mimetype || 'application/octet-stream'
-const thumbBot = Buffer.from(await (await fetch(`${global.toruImg}`)).arrayBuffer())
-if (!fileUrl) throw new Error('[ !fileUrl ] error en la descarga...')
+const { fileUrl, fileTitle, fileSize, fileMime } = await scrapeMediafire(url)
 const caption = `· ┄ · ⊸ 𔓕 *Mediafire  :  Download*
 
 \t＃ *Titulo* : ${fileTitle}
@@ -29,9 +39,10 @@ const caption = `· ┄ · ⊸ 𔓕 *Mediafire  :  Download*
 \t＃ *Paquete* : ${fileMime}
 
 > ${textbot}`.trim()
-const thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/293guw.jpg`)).arrayBuffer())
-await conn.sendMessage(m.chat, { text: caption, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ Mediafire : Download ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-conn.sendFile(m.chat, fileUrl, fileTitle, `${botname}\n> ${textbot}`, m, null, {mimetype: fileMime, asDocument: true})
+let thumb = null
+try { thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/293guw.jpg`)).arrayBuffer()) } catch {}
+await conn.sendMessage(m.chat, { text: caption, mentions: [m.sender], ...(thumb ? { contextInfo: { externalAdReply: { title: "⧿ Mediafire : Download ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false } } } : {}) }, { quoted: m })
+await conn.sendFile(m.chat, fileUrl, fileTitle, `${botname}\n> ${textbot}`, m, null, {mimetype: fileMime, asDocument: true})
 await m.react('✅')
 } catch (e) {
 await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })

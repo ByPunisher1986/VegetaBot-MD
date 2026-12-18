@@ -33,7 +33,7 @@ async function resolveSubBotWaVersion() {
     const res = await fetchLatestBaileysVersion()
     if (Array.isArray(res?.version) && res.version.length === 3) return res.version
   } catch {}
-  return [2, 3000, 1027934701]
+  return [2, 3000, 1058448691]
 }
 
 const handler = async (m, { conn, args, usedPrefix, command }) => {

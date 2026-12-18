@@ -16,6 +16,6 @@ await conn.sendMessage(m.chat, { image: imgBuffer, caption: null}, { quoted: m }
 await m.react('✅')
 }
 
-handler.command = ['timg'] 
+handler.command = ['timg', 'jpg', 'toimg'] 
 
 export default handler

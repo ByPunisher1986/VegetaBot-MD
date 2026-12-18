@@ -13,4 +13,5 @@ conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m })
 }}
 
 handler.command = ["chatgpt", "gpt"]
+handler.disabled = true
 export default handler

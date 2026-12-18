@@ -34,19 +34,21 @@ this.uptime = this.uptime || Date.now()
 if (this.user?.id && !this.user.jid) {
 this.user.jid = this.decodeJid(this.user.id)
 }
-if (!chatUpdate) {
+if (!chatUpdate || !Array.isArray(chatUpdate.messages) || !chatUpdate.messages.length) {
 return
 }
-if (!chatUpdate || !chatUpdate.messages) {
+if (chatUpdate.type && chatUpdate.type !== 'notify') {
 return
-} else {
+}
 this.pushMessage(chatUpdate.messages).catch(console.error)
-}
-let m = chatUpdate.messages[chatUpdate.messages.length - 1]
-if (!m) {
-return
-}
 if (global.db.data == null) await global.loadDatabase()
+for (const rawMsg of chatUpdate.messages) {
+if (!rawMsg) continue
+await processSingleMessage.call(this, rawMsg, chatUpdate)
+}
+}
+
+async function processSingleMessage(m, chatUpdate) {
 try {
 m = smsg(this, m) || m
 if (!m) return
@@ -299,7 +301,7 @@ if (!('fCountrys' in settings)) settings.fCountrys = false
 if (!('antiCall' in settings)) settings.antiCall = true
 if (!('fNoSpam' in settings)) settings.fNoSpam = false
 if (!('fAiBot' in settings)) settings.fAiBot = false
-if (!('prefix' in settings)) settings.prefix = opts['prefix'] || '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
+if (!('prefix' in settings)) settings.prefix = opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
 if (!('menuBot' in settings)) settings.menuBot = global.gokuMenu
 if (!('imgBot' in settings)) settings.imgBot = global.gokuImg
 if (!('nameBot' in settings)) settings.nameBot = global.botname
@@ -323,7 +325,7 @@ fCountrys: false,
 antiCall: true,
 fNoSpam: false,
 fAiBot: false,
-prefix: opts['prefix'] || '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@',
+prefix: opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@',
 menuBot: global.gokuMenu,
 imgBot: global.gokuImg,
 nameBot: global.botname,
@@ -340,7 +342,11 @@ console.error(e)
 
 var settings = global.db.data.settings[this.user.jid]
 let prefix
-const defaultPrefix = '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@' // Valor por defecto
+const legacyDefaultPrefix = '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
+const defaultPrefix = '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@' // Valor por defecto (sin la letra 'i')
+if (settings.prefix === legacyDefaultPrefix) {
+settings.prefix = defaultPrefix
+}
 if (settings.prefix) {
 if (settings.prefix.includes(',')) {
 const prefixes = settings.prefix.split(',').map((p) => p.trim())
@@ -375,14 +381,15 @@ await delay(time)
 }, time)
 }
 
+const msgId = String(m.id || '')
 if (
-m.id.startsWith('EVO') ||
-m.id.startsWith('Lyru-') ||
-m.id.startsWith('EvoGlobalBot-') ||
-(m.id.startsWith('BAE5') && m.id.length === 16) ||
-m.id.startsWith('B24E') ||
-(m.id.startsWith('8SCO') && m.id.length === 20) ||
-m.id.startsWith('FizzxyTheGreat-')
+msgId.startsWith('EVO') ||
+msgId.startsWith('Lyru-') ||
+msgId.startsWith('EvoGlobalBot-') ||
+(msgId.startsWith('BAE5') && msgId.length === 16) ||
+msgId.startsWith('B24E') ||
+(msgId.startsWith('8SCO') && msgId.length === 20) ||
+msgId.startsWith('FizzxyTheGreat-')
 )
 return
 
@@ -424,22 +431,31 @@ meLidRaw && jidNormalizedUser(`${meLidRaw}@lid`),
 meLidRaw && `${meLidRaw}@s.whatsapp.net`
 ].filter(Boolean)
 
-const senderCandidates = [decode(m.sender), jidNormalizedUser(decode(m.sender)), numOnly(m.sender)]
+const senderRawList = [m.sender, m.key?.participantAlt, m.key?.remoteJidAlt].filter(Boolean)
+const senderCandidates = [...new Set(
+senderRawList.flatMap((j) => [decode(j), jidNormalizedUser(decode(j)), numOnly(j)]).filter(Boolean)
+)]
 
 const participantsMap = {}
 for (const p of participants) {
-const raw = p.jid || p.id
+const idVariants = [p.jid, p.id, p.phoneNumber, p.lid].filter(Boolean)
+for (const raw of idVariants) {
 const dj = decode(raw)
+if (!dj) continue
 const nj = jidNormalizedUser(dj)
 const no = numOnly(dj)
 participantsMap[dj] = p
-participantsMap[nj] = p
-participantsMap[no] = p
+if (nj) participantsMap[nj] = p
+if (no) participantsMap[no] = p
+}
 }
 
 const pick = (cands) => {
 for (const k of cands) if (participantsMap[k]) return participantsMap[k]
-return participants.find((p) => cands.some((c) => areJidsSameUser(norm(p.jid || p.id), jidNormalizedUser(decode(c))))) || null
+return participants.find((p) => {
+const pIds = [p.jid, p.id, p.phoneNumber, p.lid].filter(Boolean)
+return pIds.some((pid) => cands.some((c) => areJidsSameUser(norm(pid), jidNormalizedUser(decode(c)))))
+}) || null
 }
 
 const user = m.isGroup ? pick(senderCandidates) || {} : {}
@@ -555,16 +571,9 @@ m.plugin = name
 if (m.chat in global.db.data.chats || m.sender in global.db.data.users) {
 let chat = global.db.data.chats[m.chat]
 let user = global.db.data.users[m.sender]
-if (!['owner-unbanchat.js'].includes(name) && chat && chat.isBanned && !isROwner) return
-if (
-name != 'owner-unbanchat.js' &&
-name != 'owner-exec.js' &&
-name != 'owner-exec2.js' &&
-name != 'tool-delete.js' &&
-chat?.isBanned &&
-!isROwner
-)
-return
+const allowWhenBanned = ['owner-unbanchat.js', 'a-bot.js', 'owner-exec.js', 'owner-exec2.js', 'tool-delete.js']
+if (!allowWhenBanned.includes(name) && chat && chat.isBanned && !isROwner) return
+if (name === 'a-bot.js' && chat?.isBanned && !isROwner && !isAdmin) return
 if (m.text && user.banned && !isROwner) {
 if ((user.antispam || 0) > 2) return
 m.reply(`Estas baneado...`)
@@ -572,12 +581,11 @@ user.antispam = (user.antispam || 0) + 1
 return
 }
 if (user.antispam2 && isROwner) return
-let time = global.db.data.users[m.sender].spam + 3000
-if (new Date() - global.db.data.users[m.sender].spam < 3000) {
-console.log('Waos...')
+const lastSpam = Number(global.db.data.users[m.sender].spam) || 0
+if (Date.now() - lastSpam < 1200) {
 continue
 }
-global.db.data.users[m.sender].spam = new Date() * 1
+global.db.data.users[m.sender].spam = Date.now()
 }
 
 let hl = _prefix

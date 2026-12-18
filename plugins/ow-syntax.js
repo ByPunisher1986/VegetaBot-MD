@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { pathToFileURL } from 'url'
 
 var handler = async (m, { conn, usedPrefix, command }) => {
 try {
@@ -11,7 +12,7 @@ let response = `📍  *[ COMPLEMENTOS ]*\n\n`
 let hasErrors = false
 for (const file of files) {
 try {
-await import(path.resolve(pluginsDir, file))
+await import(pathToFileURL(path.resolve(pluginsDir, file)).href)
 } catch (error) {
 hasErrors = true
 response += `[ ${file} ] = ERROR:\n> ${error.message}\n\n`
@@ -25,7 +26,7 @@ await m.react("📍")
 await conn.sendMessage(m.chat, { text: `${err.message}` }, { quoted: m })
 }}
 
-handler.command = ['err']
+handler.command = ['syntax']
 handler.rowner = true
 
 export default handler

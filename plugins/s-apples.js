@@ -8,18 +8,19 @@ return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ búsquedas ]* 
 if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione una búsqueda en Apple Music.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Golden Brown.` }, { quoted: m });
 await m.react("⏰");
 try {
-let res, json;
-try {
-res = await fetch(`https://api.delirius.store/search/applemusic?text=${encodeURIComponent(text)}`);
-json = await res.json();
-if (!Array.isArray(json) || json.length === 0) throw new Error("Sin resultados API 1");
-} catch (e) {
-res = await fetch(`https://api.delirius.store/search/applemusicv2?query=${encodeURIComponent(text)}`);
-let alt = await res.json();
-if (!alt?.data || alt.data.length === 0) throw new Error("Sin resultados API 2");
-json = alt.data.map(v => ({ title: v.title, type: "Canción", artists: v.artist, url: v.url, image: v.image }));
-}
-let result = json.slice(0, 10); 
+const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(text)}&media=music&limit=10`);
+if (!res.ok) throw new Error(`Apple Music API HTTP ${res.status}`);
+const data = await res.json();
+const items = Array.isArray(data?.results) ? data.results : [];
+if (!items.length) throw new Error("No se encontraron resultados en Apple Music.");
+const json = items.map(v => ({
+  title: v.trackName || v.collectionName || "Sin título",
+  type: v.kind === "song" ? "Canción" : (v.kind || "Música"),
+  artists: v.artistName || "Desconocido",
+  url: v.trackViewUrl || v.collectionViewUrl || "",
+  image: v.artworkUrl100 || ""
+}));
+let result = json.slice(0, 10);
 let textMsg = `· ┄ · ⊸ 𔓕 *Apple  :  Search*\n\n\t＃ *Busqueda* : ${text}\n\t＃ *Resultados* : *${result.length}* results\n\t＃ *Fuente* : AppleMusic\n\n\n`;
 result.forEach((item, i) => {
 textMsg += `⧡ *${i + 1}* : ${item.title}
@@ -28,8 +29,9 @@ textMsg += `⧡ *${i + 1}* : ${item.title}
 ⧡ *Enlace* : ${item.url}\n\n`;
 });
 textMsg += `> ${textbot}`;
-const thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/e3065p.jpg`)).arrayBuffer());
-await conn.sendMessage(m.chat, { text: textMsg, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ AppleMusic : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m });
+let thumb = null;
+try { thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/e3065p.jpg`)).arrayBuffer()); } catch {}
+await conn.sendMessage(m.chat, { text: textMsg, mentions: [m.sender], ...(thumb ? { contextInfo: { externalAdReply: { title: "⧿ AppleMusic : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false } } } : {}) }, { quoted: m });
 await m.react("✅");
 } catch (err) {
 console.error(err);

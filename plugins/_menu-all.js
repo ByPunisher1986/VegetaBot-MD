@@ -7,8 +7,6 @@ let handler = async (m, { conn, usedPrefix, args, command, __dirname, participan
 try {
 const user = global.db.data.users[m.sender] || {}
 const name = await conn.getName(m.sender)
-const thumbBot = Buffer.from(await (await fetch(`${global.gokuMenu}`)).arrayBuffer())
-const thumbBot2 = Buffer.from(await (await fetch(`${global.gokuImg}`)).arrayBuffer())
 const premium = user.premium ? '✓' : '✘'
 const torucoin = user.torucoin || 0
 const totalreg = Object.keys(global.db.data.users).length
@@ -25,7 +23,7 @@ const totalCommands = Object.keys(global.plugins).length
 const userId = m.sender.split('@')[0]
 const phone = PhoneNumber('+' + userId)
 const pais = phone.getRegionCode() || 'Desconocido'
-const perfil = await conn.profilePictureUrl(conn.user.jid, 'image').catch(() => `${ifoto}`)
+const perfil = await conn.profilePictureUrl(conn.user.jid, 'image').catch(() => global.gokuImg)
 let menuAll = `▢ *Prefix* : (/ # - . ,)
 ▢ *Usuario* : @${name}
 ▢ *Version* : ${vs}_mx-ls
@@ -78,7 +76,6 @@ ${readMore}
 \t🔍 *${usedPrefix}fdroids*  =  text
 \t🔍 *${usedPrefix}google*  =  text
 \t🔍 *${usedPrefix}imagen*  =  text
-\t🔍 *${usedPrefix}tiktoks*  =  text
 \t🔍 *${usedPrefix}pinimg*  =  text
 \t🔍 *${usedPrefix}spotifys*  =  text
 \t🔍 *${usedPrefix}slys*  =  text
@@ -134,15 +131,8 @@ ${readMore}
 \tᗢ *${usedPrefix}rd bts*
 \tᗢ *${usedPrefix}rd universo*
 
-⚶⭒ \`Juegos RPG\` 
-\tᗢ *${usedPrefix}minar*
-\tᗢ *${usedPrefix}talar*
-\tᗢ *${usedPrefix}cazar*
-\tᗢ *${usedPrefix}work*
-\tᗢ *${usedPrefix}aventura*
-\tᗢ *${usedPrefix}robar*
-\tᗢ *${usedPrefix}coins*
-\tᗢ *${usedPrefix}nivel*
+⚶⭒ \`Juegos\` 
+\tᗢ *${usedPrefix}ahorcado*
 
 
 ⚶⭒ \`Owner\` 

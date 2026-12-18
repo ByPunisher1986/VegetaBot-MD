@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { pathToFileURL } from 'url'
 
 var handler = async (m, { conn, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fOwners && m.isGroup) {
@@ -14,7 +15,7 @@ let response = `📍  *[ COMPLEMENTOS ]*\n\n`
 let hasErrors = false
 for (const file of files) {
 try {
-await import(path.resolve(pluginsDir, file))
+await import(pathToFileURL(path.resolve(pluginsDir, file)).href)
 } catch (error) {
 hasErrors = true
 response += `[ ${file} ] = ERROR:\n> ${error.message}\n\n`

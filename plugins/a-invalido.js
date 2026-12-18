@@ -1,7 +1,9 @@
-export async function before(m, { conn }) {
+export async function before(m, { conn, isROwner }) {
 if (!m.text || !global.prefix.test(m.text)) return
+const chat = global.db.data.chats?.[m.chat]
+if (chat?.isBanned && !isROwner) return
 const usedPrefix = global.prefix.exec(m.text)[0]
-const command = m.text.slice(usedPrefix.length).trim().split(' ')[0].toLowerCase()
+const command = m.text.slice(usedPrefix.length).trim().split(/\s+/)[0].toLowerCase()
 if (!command || command === 'bot') return
 const similarity = (a, b) => {
 let matches = 0
@@ -10,14 +12,23 @@ if (a[i] === b[i]) matches++
 }
 return Math.floor((matches / Math.max(a.length, b.length)) * 100)
 }
-const allCommands = Object.values(global.plugins)
-.flatMap(p => Array.isArray(p.command) ? p.command : [p.command])
-.filter(v => typeof v === 'string')
+const pluginsList = Object.values(global.plugins).filter((p) => p && !p.disabled && !p.customPrefix)
+const allCommands = pluginsList
+.flatMap((p) => (Array.isArray(p.command) ? p.command : [p.command]))
+.filter((v) => typeof v === 'string')
+.map((v) => v.toLowerCase())
 
-if (allCommands.includes(command)) {
+const matchedByRegex = pluginsList.some((p) => {
+const cmds = Array.isArray(p.command) ? p.command : [p.command]
+return cmds.some((c) => c instanceof RegExp && c.test(command))
+})
+
+if (allCommands.includes(command) || matchedByRegex) {
 let user = global.db.data.users[m.sender]
+if (user) {
 if (!user.commands) user.commands = 0
 user.commands++
+}
 return
 }
 

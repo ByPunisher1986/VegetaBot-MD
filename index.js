@@ -117,11 +117,31 @@ async function resolveWaVersion() {
       return res.version
     }
   } catch {}
-  return [2, 3000, 1027934701]
+  return [2, 3000, 1058448691]
+}
+
+function hasValidRegisteredCreds(filePath) {
+  if (!existsSync(filePath)) return false
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+    return Boolean(parsed && parsed.registered === true && parsed.me?.id)
+  } catch {
+    return false
+  }
 }
 
 const credsPath = join(sessionsDir, 'creds.json')
-const hasExistingCreds = existsSync(credsPath)
+const hasExistingCreds = hasValidRegisteredCreds(credsPath)
+
+if (!hasExistingCreds && existsSync(credsPath)) {
+  console.log(chalk.yellow(`[AUTH] Sesión incompleta o corrupta detectada en "${sessionsDir}". Limpiando para iniciar vinculación limpia...`))
+  try {
+    fs.rmSync(sessionsDir, { recursive: true, force: true })
+    mkdirSync(sessionsDir, { recursive: true })
+  } catch (err) {
+    console.warn(chalk.yellow(`[AUTH] No se pudo limpiar "${sessionsDir}": ${err.message}`))
+  }
+}
 
 let phoneNumber = global.botNumber || (typeof global.opts.phone === 'string' ? global.opts.phone : '')
 const methodCodeQR = process.argv.includes('qr') || process.argv.includes('--qr')
@@ -268,6 +288,24 @@ global.reloadHandler = async function (restatConn) {
   return true
 }
 
+const pluginFolder = global.__dirname(join(__dirname, './plugins/index'))
+const pluginFilter = (filename) => /\.js$/.test(filename)
+global.plugins = {}
+
+async function filesInit() {
+  for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
+    try {
+      const file = global.__filename(join(pluginFolder, filename))
+      const module = await import(file)
+      global.plugins[filename] = module.default || module
+    } catch (e) {
+      conn.logger.error(`Error cargando plugin '${filename}':`, e)
+      delete global.plugins[filename]
+    }
+  }
+}
+await filesInit()
+
 await global.reloadHandler()
 
 if (!opts['test']) {
@@ -284,12 +322,12 @@ if (!opts['test']) {
   }
 }
 
-function scheduleReconnect(refreshVersion = false) {
+function scheduleReconnect(refreshVersion = false, immediate = false) {
   if (isReconnecting) return
   isReconnecting = true
-  const delayMs = Math.min(30000, 2000 * Math.pow(2, Math.min(reconnectAttempts, 4)))
-  reconnectAttempts++
-  console.log(chalk.yellow(`→ Reconectando el Bot Principal en ${Math.round(delayMs / 1000)}s (intento #${reconnectAttempts})...`))
+  const delayMs = immediate ? 1500 : Math.min(30000, 2000 * Math.pow(2, Math.min(reconnectAttempts, 4)))
+  if (!immediate) reconnectAttempts++
+  console.log(chalk.yellow(`→ Reconectando el Bot Principal en ${Math.round(delayMs / 1000)}s${immediate ? ' (reinicio requerido 515)' : ` (intento #${reconnectAttempts})`}...`))
   setTimeout(async () => {
     try {
       if (refreshVersion) {
@@ -346,16 +384,22 @@ async function connectionUpdate(update) {
     }
     const userJid = conn.user?.id ? jidNormalizedUser(conn.user.id) : 'desconocido'
     const userName = conn.user?.name || conn.user?.verifiedName || 'Desconocido'
-    await joinChannels(conn)
     console.log(chalk.green.bold(`[ ✅ ] Conectado a WhatsApp como ${userName} (${userJid}).`))
+    void joinChannels(conn).catch(() => {})
   }
 
   if (connection === 'close') {
-    const boomErr = lastDisconnect?.error ? new Boom(lastDisconnect.error) : null
-    const reason = boomErr?.output?.statusCode || lastDisconnect?.error?.output?.statusCode || 0
-    const errMsg = boomErr?.message || lastDisconnect?.error?.message || 'desconocido'
+    const rawErr = lastDisconnect?.error
+    const boomErr = rawErr ? (rawErr.isBoom ? rawErr : new Boom(rawErr)) : null
+    const reason = boomErr?.output?.statusCode || rawErr?.output?.statusCode || 0
+    const errMsg = boomErr?.message || rawErr?.message || 'desconocido'
 
     console.log(chalk.red(`[WA] Conexión cerrada (código ${reason}): ${errMsg}`))
+
+    if (reason === DisconnectReason.restartRequired || reason === 515) {
+      scheduleReconnect(false, true)
+      return
+    }
 
     if (reason === DisconnectReason.loggedOut || reason === 401) {
       console.log(chalk.bold.redBright(`→ Sesión cerrada o credenciales inválidas (${reason}). Elimina "${sessionsDir}" y vuelve a iniciar para vincular de nuevo.`))
@@ -399,24 +443,6 @@ if (global.alanWasock) {
     }
   }
 }
-
-const pluginFolder = global.__dirname(join(__dirname, './plugins/index'))
-const pluginFilter = (filename) => /\.js$/.test(filename)
-global.plugins = {}
-
-async function filesInit() {
-  for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
-    try {
-      const file = global.__filename(join(pluginFolder, filename))
-      const module = await import(file)
-      global.plugins[filename] = module.default || module
-    } catch (e) {
-      conn.logger.error(`Error cargando plugin '${filename}':`, e)
-      delete global.plugins[filename]
-    }
-  }
-}
-await filesInit()
 
 global.reload = async (_ev, filename) => {
   if (filename && pluginFilter(filename)) {
