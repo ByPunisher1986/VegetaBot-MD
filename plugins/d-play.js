@@ -1,30 +1,7 @@
-import fetch from "node-fetch"
-import axios from "axios"
 import yts from 'yt-search'
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import { execFile } from 'child_process'
-import { promisify } from 'util'
+import { downloadYouTubeMedia } from '../lib/ytdl-helper.js'
 
-const execFileAsync = promisify(execFile)
-
-async function downloadWithYtDlp(videoUrl, formato) {
-  const stamp = `play_${Date.now()}_${Math.floor(Math.random() * 10000)}`
-  const outTpl = path.join(os.tmpdir(), `${stamp}.%(ext)s`)
-  const args = formato === 'audio'
-    ? ['--no-playlist', '--no-warnings', '-x', '--audio-format', 'mp3', '--max-filesize', '50M', '-o', outTpl, videoUrl]
-    : ['--no-playlist', '--no-warnings', '-f', 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best', '--merge-output-format', 'mp4', '--max-filesize', '50M', '-o', outTpl, videoUrl]
-  await execFileAsync('yt-dlp', args, { timeout: 90000 })
-  const dirFiles = fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith(stamp + '.'))
-  if (!dirFiles.length) throw new Error('yt-dlp no generó el archivo de salida.')
-  const filePath = path.join(os.tmpdir(), dirFiles[0])
-  const buffer = fs.readFileSync(filePath)
-  fs.rmSync(filePath, { force: true })
-  return buffer
-}
-
-const CACHE_TIME = 2 * 60 * 1000 // 1 minutos
+const CACHE_TIME = 5 * 60 * 1000 // 5 minutos
 let playCache = {}
 
 let handler = async (m, { conn, text, usedPrefix, command }) => {
@@ -83,16 +60,32 @@ let caption = `> ${videoData.title}
 
 > ${textbot}`
 //const thumbnails = videoData.thumbnail
-let mensajeEnviado;
-//if (thumbnails) 
-//const thumbData = (await conn.getFile(thumbnails))?.data
-mensajeEnviado = await conn.sendMessage(m.chat, { text: caption, contextInfo: { forwardingScore: 1, isForwarded: false, externalAdReply: { showAdAttribution: false, renderLargerThumbnail: true, title: "⫶☰ YouTube : Play", body: botname, containsAutoReply: true, mediaType: 1, thumbnailUrl: videoData.thumbnail, sourceUrl: null }}}, { quoted: m })
-//} else {
-//mensajeEnviado = await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
-//}
+let mensajeEnviado
+try {
+mensajeEnviado = await conn.sendMessage(m.chat, {
+text: caption,
+contextInfo: {
+forwardingScore: 1,
+isForwarded: false,
+externalAdReply: {
+showAdAttribution: false,
+renderLargerThumbnail: true,
+title: "⫶☰ YouTube : Play",
+body: botname,
+containsAutoReply: true,
+mediaType: 1,
+thumbnailUrl: videoData.thumbnail,
+sourceUrl: videoData.url || ''
+}
+}
+}, { quoted: m })
+} catch {
+mensajeEnviado = await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
+}
 
 // Guardar en caché
-const messageId = mensajeEnviado.key.id
+const messageId = mensajeEnviado?.key?.id
+if (!messageId) return
 
 playCache[messageId] = { 
 videoData: videoData,
@@ -126,10 +119,9 @@ handler.before = async (m, { conn, usedPrefix }) => {
 if (!m.text) return false
 if (m.isBaileys) return false
 if (!m.quoted) return false
-if (!m.quoted.fromMe) return false
 
 const messageId = m.quoted.id
-const searchCache = playCache[messageId]
+const searchCache = messageId ? playCache[messageId] : null
 
 if (!searchCache) return false
 
@@ -176,12 +168,9 @@ const fileName = `${cleanTitle}.${fileExt}`
 
 let buffer
 try {
-  buffer = await downloadWithYtDlp(videoData.url, formato)
+  buffer = await downloadYouTubeMedia(videoData.url, formato)
 } catch (dlErr) {
-  const hint = dlErr?.code === 'ENOENT'
-    ? 'Instala yt-dlp en el servidor (ej: pip install yt-dlp o pkg install yt-dlp) para descargar audio/video de YouTube.'
-    : `No se pudo descargar desde YouTube: ${dlErr?.message || dlErr}`
-  return conn.sendMessage(m.chat, { text: `📍 ${hint}` }, { quoted: m })
+  return conn.sendMessage(m.chat, { text: `📍 ${dlErr?.message || dlErr}` }, { quoted: m })
 }
 
 const fileSizeMB = buffer.length / (1024 * 1024)

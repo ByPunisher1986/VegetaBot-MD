@@ -14,8 +14,10 @@ handler.before = async function (m, {conn, isAdmin, isBotAdmin, isOwner}) {
     const sender = m.sender
     
     // Verificar si es owner del bot
-    const isGlobalOwner = global.owner.some(([ownerNumber]) => {
-        return sender === `${ownerNumber}@s.whatsapp.net` || sender.split('@')[0] === ownerNumber.toString()
+    const senderNum = String(sender || '').split('@')[0].replace(/[^0-9]/g, '')
+    const isGlobalOwner = (global.owner || []).some((entry) => {
+        const ownerNumber = String(Array.isArray(entry) ? entry[0] : entry).replace(/[^0-9]/g, '')
+        return Boolean(ownerNumber) && senderNum === ownerNumber
     })
     
     if (isOwner || isGlobalOwner) return true // Owners pueden enviar enlaces

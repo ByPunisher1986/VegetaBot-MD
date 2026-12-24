@@ -9,7 +9,7 @@ if (!user) return conn.sendMessage(m.chat, { text: `ᗢ Responda o mencione a un
 try {
 const groupInfo = await conn.groupMetadata(m.chat)
 const ownerGroup = groupInfo.owner || m.chat.split('-')[0] + '@s.whatsapp.net'
-if (user === ownerGroup || groupInfo.participants.some(p => p.id === user && p.admin))
+if (user === ownerGroup || groupInfo.participants.some(p => (p.id === user || p.lid === user || p.phoneNumber === user || p.jid === user) && p.admin))
 return conn.sendMessage(m.chat, { text: `El usuario ya es un administrador.` }, { quoted: m })
 await conn.groupParticipantsUpdate(m.chat, [user], 'promote')
 await conn.sendMessage(m.chat, { text: `✓  Listo.` }, { quoted: m })

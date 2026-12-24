@@ -1,6 +1,6 @@
 import { areJidsSameUser } from '@whiskeysockets/baileys'
 
-var handler = async (m, { conn, text, participants, args, command }) => {
+var handler = async (m, { conn, text, participants, args, command, usedPrefix }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
 }
@@ -52,13 +52,11 @@ await delay(1 * 10000)
 let chat = global.db.data.chats[m.chat]
 chat.welcome = false
 try {
-let users = m.mentionedJid.filter(u => !areJidsSameUser(u, conn.user.id))
-let kickedGhost = sider.map(v => v.id).filter(v => v !== conn.user.jid)
+let users = sider.filter(u => !areJidsSameUser(u, conn.user.id))
 for (let user of users)
-if (user.endsWith('@s.whatsapp.net') && !(participants.find(v => areJidsSameUser(v.id, user)) || { admin: true }).admin)
+if (!(participants.find(v => areJidsSameUser(v.id, user)) || { admin: true }).admin)
 {
-let res = await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
-kickedGhost.concat(res)
+await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
 await delay(1 * 10000)
 }} finally {
 chat.welcome = true

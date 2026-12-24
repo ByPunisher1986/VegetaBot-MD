@@ -301,7 +301,7 @@ if (!('fCountrys' in settings)) settings.fCountrys = false
 if (!('antiCall' in settings)) settings.antiCall = true
 if (!('fNoSpam' in settings)) settings.fNoSpam = false
 if (!('fAiBot' in settings)) settings.fAiBot = false
-if (!('prefix' in settings)) settings.prefix = opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
+if (!('prefix' in settings)) settings.prefix = opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@,'
 if (!('menuBot' in settings)) settings.menuBot = global.gokuMenu
 if (!('imgBot' in settings)) settings.imgBot = global.gokuImg
 if (!('nameBot' in settings)) settings.nameBot = global.botname
@@ -325,7 +325,7 @@ fCountrys: false,
 antiCall: true,
 fNoSpam: false,
 fAiBot: false,
-prefix: opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@',
+prefix: opts['prefix'] || '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@,',
 menuBot: global.gokuMenu,
 imgBot: global.gokuImg,
 nameBot: global.botname,
@@ -342,43 +342,25 @@ console.error(e)
 
 var settings = global.db.data.settings[this.user.jid]
 let prefix
-const legacyDefaultPrefix = '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
-const defaultPrefix = '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@' // Valor por defecto (sin la letra 'i')
-if (settings.prefix === legacyDefaultPrefix) {
+const legacyDefaultPrefixes = [
+'*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@',
+'*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@'
+]
+const defaultPrefix = '*/!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@,' // Valor por defecto (sin la letra 'i', incluye ',')
+if (legacyDefaultPrefixes.includes(settings.prefix)) {
 settings.prefix = defaultPrefix
 }
 if (settings.prefix) {
-if (settings.prefix.includes(',')) {
-const prefixes = settings.prefix.split(',').map((p) => p.trim())
-prefix = new RegExp('^(' + prefixes.map((p) => p.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&')).join('|') + ')')
-} else if (settings.prefix === defaultPrefix) {
+if (settings.prefix === defaultPrefix) {
 prefix = new RegExp('^[' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') + ']')
+} else if (settings.prefix.includes(',')) {
+const prefixes = settings.prefix.split(',').map((p) => p.trim()).filter(Boolean)
+prefix = new RegExp('^(' + prefixes.map((p) => p.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&')).join('|') + ')')
 } else {
 prefix = new RegExp('^' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&'))
 }
 } else {
 prefix = new RegExp('') // Permite comandos sin prefijo
-}
-const senderNumbers = [m.sender, m.key?.participantAlt, m.key?.remoteJidAlt]
-  .filter(Boolean)
-  .map((j) => String(this.decodeJid(j)).split('@')[0].replace(/[^0-9]/g, ''))
-  .filter(Boolean)
-const ownerNumbers = global.owner.map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
-const modNumbers = global.mods.map((v) => String(v).replace(/[^0-9]/g, '')).filter(Boolean)
-const isROwner = senderNumbers.some((n) => ownerNumbers.includes(n))
-const isOwner = isROwner || m.fromMe
-const isMods = isOwner || senderNumbers.some((n) => modNumbers.includes(n))
-const isPrems = isROwner || (global.db.data.users[m.sender]?.premiumTime || 0) > 0
-
-if (opts['queque'] && m.text && !(isMods || isPrems)) {
-let queque = this.msgqueque,
-time = 1000 * 5
-const previousID = queque[queque.length - 1]
-queque.push(m.id || m.key.id)
-setInterval(async function () {
-if (queque.indexOf(previousID) === -1) clearInterval(this)
-await delay(time)
-}, time)
 }
 
 const msgId = String(m.id || '')
@@ -394,7 +376,6 @@ msgId.startsWith('FizzxyTheGreat-')
 return
 
 if (opts['nyimak']) return
-if (!isROwner && opts['self']) return
 if (opts['pconly'] && m.chat.endsWith('g.us')) return
 if (opts['gconly'] && !m.chat.endsWith('g.us')) return
 if (opts['swonly'] && m.chat !== 'status@broadcast') return
@@ -419,7 +400,7 @@ String(decode(j))
 .replace(/[^0-9]/g, '')
 
 const meIdRaw = this.user?.id || this.user?.jid // ej: 5215...:26@s.whatsapp.net
-const meLidRaw = (this.user?.lid || conn?.user?.lid || '').toString().replace(/:.*/, '') || null // ej: 2064... (solo números)
+const meLidRaw = (this.user?.lid || global.conn?.user?.lid || '').toString().replace(/:.*/, '') || null // ej: 2064... (solo números)
 const botNum = numOnly(meIdRaw)
 
 const botCandidates = [
@@ -432,6 +413,12 @@ meLidRaw && `${meLidRaw}@s.whatsapp.net`
 ].filter(Boolean)
 
 const senderRawList = [m.sender, m.key?.participantAlt, m.key?.remoteJidAlt].filter(Boolean)
+if (String(m.sender || '').endsWith('@lid')) {
+try {
+const mappedPn = await this.signalRepository?.lidMapping?.getPNForLID?.(m.sender)
+if (mappedPn) senderRawList.push(mappedPn)
+} catch {}
+}
 const senderCandidates = [...new Set(
 senderRawList.flatMap((j) => [decode(j), jidNormalizedUser(decode(j)), numOnly(j)]).filter(Boolean)
 )]
@@ -460,6 +447,59 @@ return pIds.some((pid) => cands.some((c) => areJidsSameUser(norm(pid), jidNormal
 
 const user = m.isGroup ? pick(senderCandidates) || {} : {}
 const bot = m.isGroup ? pick(botCandidates) || {} : {}
+
+// Enrich sender number list with resolved group participant phoneNumber/jid so LID owners are recognized!
+const ownerSenderSources = [
+...senderRawList,
+user?.phoneNumber,
+user?.jid,
+user?.id
+].filter(Boolean)
+
+const expandPhoneVariants = (n) => {
+const out = [n]
+if (/^521\d{10}$/.test(n)) out.push('52' + n.slice(3))
+else if (/^52\d{10}$/.test(n)) out.push('521' + n.slice(2))
+if (/^549\d{10}$/.test(n)) out.push('54' + n.slice(3))
+else if (/^54\d{10}$/.test(n)) out.push('549' + n.slice(2))
+return out
+}
+
+const senderNumbers = [...new Set(
+ownerSenderSources
+.map((j) => String(this.decodeJid(j)).split('@')[0].replace(/[^0-9]/g, ''))
+.filter(Boolean)
+.flatMap(expandPhoneVariants)
+)]
+const ownerNumbers = [...new Set(
+global.owner
+.map((v) => String(Array.isArray(v) ? v[0] : v).replace(/[^0-9]/g, ''))
+.filter(Boolean)
+.flatMap(expandPhoneVariants)
+)]
+const modNumbers = [...new Set(
+global.mods
+.map((v) => String(Array.isArray(v) ? v[0] : v).replace(/[^0-9]/g, ''))
+.filter(Boolean)
+.flatMap(expandPhoneVariants)
+)]
+const isROwner = senderNumbers.some((n) => ownerNumbers.includes(n)) || (Boolean(m.fromMe) && this === global.conn)
+const isOwner = isROwner || m.fromMe
+const isMods = isOwner || senderNumbers.some((n) => modNumbers.includes(n))
+const isPrems = isROwner || (global.db.data.users[m.sender]?.premiumTime || 0) > 0
+
+if (!isROwner && opts['self']) return
+
+if (opts['queque'] && m.text && !(isMods || isPrems)) {
+let queque = this.msgqueque,
+time = 1000 * 5
+const previousID = queque[queque.length - 1]
+queque.push(m.id || m.key.id)
+setInterval(async function () {
+if (queque.indexOf(previousID) === -1) clearInterval(this)
+await delay(time)
+}, time)
+}
 
 const isRAdmin = user?.admin === 'superadmin'
 const isAdmin = isRAdmin || user?.admin === 'admin' || user?.admin === true
@@ -524,6 +564,7 @@ if (typeof plugin.before === 'function') {
 if (
 await plugin.before.call(this, m, {
 match,
+prefix,
 conn: this,
 participants,
 groupMetadata,
@@ -560,9 +601,9 @@ let isAccept =
 plugin.command instanceof RegExp
 ? plugin.command.test(command)
 : Array.isArray(plugin.command)
-? plugin.command.some((cmd) => (cmd instanceof RegExp ? cmd.test(command) : cmd === command))
+? plugin.command.some((cmd) => (cmd instanceof RegExp ? cmd.test(command) : typeof cmd === 'string' && cmd.toLowerCase() === command))
 : typeof plugin.command === 'string'
-? plugin.command === command
+? plugin.command.toLowerCase() === command
 : false
 
 if (!isAccept) continue
@@ -581,11 +622,13 @@ user.antispam = (user.antispam || 0) + 1
 return
 }
 if (user.antispam2 && isROwner) return
+if (!isROwner && !isOwner) {
 const lastSpam = Number(global.db.data.users[m.sender].spam) || 0
 if (Date.now() - lastSpam < 1200) {
-continue
+break
 }
 global.db.data.users[m.sender].spam = Date.now()
+}
 }
 
 let hl = _prefix

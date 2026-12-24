@@ -6,24 +6,29 @@ import PhoneNumber from 'awesome-phonenumber'
 let handler = async (m, { conn, usedPrefix, args, command, __dirname, participants }) => {
 try {
 const user = global.db.data.users[m.sender] || {}
-const name = await conn.getName(m.sender)
+const rawUserId = String(m.sender || '').split('@')[0]
+const name = m.pushName || (await conn.getName(m.sender)) || rawUserId
 const premium = user.premium ? '✓' : '✘'
 const torucoin = user.torucoin || 0
 const totalreg = Object.keys(global.db.data.users).length
 const groupUserCount = m.isGroup ? participants.length : '-'
-const groupsCount = Object.values(conn.chats).filter(v => v.id.endsWith('@g.us')).length
+const groupsCount = Object.values(conn.chats || {}).filter(v => typeof v?.id === 'string' && v.id.endsWith('@g.us')).length
 const uptime = clockString(process.uptime() * 1000)
-const dFormato = new Date(new Date + 3600000)
+const dFormato = new Date(Date.now() + 3600000)
 const fecha = new Date(Date.now())
 const locale = 'es-AR'
 const dia = fecha.toLocaleDateString(locale, { weekday: 'long' })
 const fechaTxt = fecha.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 const hora = `${moment.tz('America/Buenos_Aires').format('HH:mm:ss')}`
 const totalCommands = Object.keys(global.plugins).length
-const userId = m.sender.split('@')[0]
+const userId = rawUserId
+let pais = 'Desconocido'
+try {
+if (!String(m.sender || '').endsWith('@lid') && /^\d{7,15}$/.test(userId)) {
 const phone = PhoneNumber('+' + userId)
-const pais = phone.getRegionCode() || 'Desconocido'
-const perfil = await conn.profilePictureUrl(conn.user.jid, 'image').catch(() => global.gokuImg)
+pais = phone.getRegionCode() || 'Desconocido'
+}
+} catch {}
 let menuAll = `▢ *Prefix* : (/ # - . ,)
 ▢ *Usuario* : @${name}
 ▢ *Version* : ${vs}_mx-ls
@@ -146,7 +151,27 @@ ${readMore}
 \tᗢ *${usedPrefix}file-*  ⧾  query
 
 > ${textbot}`
-await conn.sendMessage(m.chat, { text: menuAll, contextInfo: { forwardingScore: 1, isForwarded: false, externalAdReply: { showAdAttribution: false, renderLargerThumbnail: true, title: botname, body: textbot, containsAutoReply: true, mediaType: 1, thumbnailUrl: global.gokuMenu, sourceUrl: null }}}, { quoted: m })
+try {
+await conn.sendMessage(m.chat, {
+text: menuAll,
+contextInfo: {
+forwardingScore: 1,
+isForwarded: false,
+externalAdReply: {
+showAdAttribution: false,
+renderLargerThumbnail: true,
+title: botname,
+body: textbot,
+containsAutoReply: true,
+mediaType: 1,
+thumbnailUrl: global.gokuMenu,
+sourceUrl: global.botcanal || ''
+}
+}
+}, { quoted: m })
+} catch {
+await conn.sendMessage(m.chat, { text: menuAll }, { quoted: m })
+}
 //conn.sendMessage(m.chat, { text: menuAll, mentions: [m.sender], contextInfo: { externalAdReply: { title: botname, body: textbot, thumbnail: thumbBot, sourceUrl: null, mediaType: 1, renderLargerThumbnail: true }}}, { quoted: m })
 } catch (e) {
 console.error(e)

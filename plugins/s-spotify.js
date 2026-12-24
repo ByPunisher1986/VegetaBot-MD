@@ -131,20 +131,24 @@ text: `${e.message}` }, { quoted: m })
 }
 
 handler.before = async (m, { conn }) => {
-if (!m.text) return
+if (!m.text) return false
 
 // Detectar si el mensaje es solo un número del 1 al 10
 const match = m.text.trim().match(/^(\d{1,2})$/i)
-if (!match) return
-
-const index = parseInt(match[1]) - 1
+if (!match) return false
 
 const userCache = spotifyCache[m.sender]
-if (!userCache || !userCache.results[index] || Date.now() - userCache.timestamp > CACHE_TIME) {
-return conn.sendMessage(m.chat, { 
-text: `📍 La lista ha expirado o el número es inválido. Vuelva a usar el comando.` 
+if (!userCache) return false
+
+const index = parseInt(match[1]) - 1
+if (Date.now() - userCache.timestamp > CACHE_TIME) {
+delete spotifyCache[m.sender]
+await conn.sendMessage(m.chat, {
+text: `📍 La lista ha expirado. Vuelva a usar el comando.`
 }, { quoted: m })
+return true
 }
+if (!userCache.results[index]) return false
 
 const track = userCache.results[index]
 

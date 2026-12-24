@@ -8,10 +8,10 @@ if (!user) return conn.sendMessage(m.chat, { text: `ᗢ Responda o mencione a un
 try {
 const groupInfo = await conn.groupMetadata(m.chat)
 const ownerGroup = groupInfo.owner || m.chat.split`-`[0] + '@s.whatsapp.net'
-const ownerBot = global.owner[0][0] + '@s.whatsapp.net'
+const ownerNums = (global.owner || []).map((v) => String(Array.isArray(v) ? v[0] : v).replace(/[^0-9]/g, '')).filter(Boolean)
 if (user === conn.user.jid) return conn.sendMessage(m.chat, { text: `Solo puedes responder a usuarios, no al bot.` }, { quoted: m });
 if (user === ownerGroup) return conn.sendMessage(m.chat, { text: `No puedes eliminar al propietario del grupo.` }, { quoted: m });
-if (user === ownerBot) return conn.sendMessage(m.chat, { text: `El comando no funciona con el propietario del bot.` }, { quoted: m });
+if (ownerNums.includes(String(user).split('@')[0].replace(/[^0-9]/g, ''))) return conn.sendMessage(m.chat, { text: `El comando no funciona con el propietario del bot.` }, { quoted: m });
 await conn.groupParticipantsUpdate(m.chat, [user], 'remove')
 conn.sendMessage(m.chat, { text: `✓  Listo.` }, { quoted: m });
 } catch (e) {

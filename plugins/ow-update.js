@@ -8,12 +8,12 @@ const handler = async (m, { conn, isROwner }) => {
   if (!isROwner) return
   await m.react('⏰')
   try {
-    const stdout = execFileSync('git', ['pull'], { encoding: 'utf8', timeout: 30000 })
+    const stdout = execFileSync('git', ['pull'], { cwd: process.cwd(), encoding: 'utf8', timeout: 30000 })
     const messager = stdout.trim() || 'Actualización completada.'
     await conn.sendMessage(m.chat, { text: `\`\`\`${messager}\`\`\`` }, { quoted: m })
   } catch (pullErr) {
     try {
-      const status = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
+      const status = execFileSync('git', ['status', '--porcelain'], { cwd: process.cwd(), encoding: 'utf8' })
       if (status.length > 0) {
         const conflictedFiles = status
           .split('\n')

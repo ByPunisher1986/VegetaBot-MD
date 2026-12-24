@@ -1,8 +1,11 @@
-export async function before(m, { conn, isROwner }) {
-if (!m.text || !global.prefix.test(m.text)) return
+export async function before(m, { conn, isROwner, prefix }) {
+const activePrefix = prefix instanceof RegExp ? prefix : global.prefix
+if (!m.text || !activePrefix.test(m.text)) return
 const chat = global.db.data.chats?.[m.chat]
 if (chat?.isBanned && !isROwner) return
-const usedPrefix = global.prefix.exec(m.text)[0]
+const execRes = activePrefix.exec(m.text)
+const usedPrefix = execRes ? execRes[0] : ''
+if (!usedPrefix) return
 const command = m.text.slice(usedPrefix.length).trim().split(/\s+/)[0].toLowerCase()
 if (!command || command === 'bot') return
 const similarity = (a, b) => {
