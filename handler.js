@@ -14,6 +14,33 @@ import fetch from 'node-fetch'
 const baileys = await import('@whiskeysockets/baileys')
 const {proto, jidNormalizedUser, areJidsSameUser} = baileys
 
+const groupMetaCache = new Map()
+const GROUP_META_TTL_MS = 5 * 60 * 1000
+
+async function getSafeGroupMetadata(conn, jid) {
+const now = Date.now()
+const cached = groupMetaCache.get(jid)
+if (cached && now - cached.ts < GROUP_META_TTL_MS) {
+return cached.data
+}
+try {
+const meta = await Promise.race([
+global.cachedGroupMetadata
+? global.cachedGroupMetadata(jid)
+: conn.groupMetadata(jid),
+new Promise((_, rej) => setTimeout(() => rej(new Error('groupMetadata timeout')), 5000))
+])
+if (meta && typeof meta === 'object') {
+groupMetaCache.set(jid, { data: meta, ts: now })
+if (conn.chats) {
+conn.chats[jid] = { ...(conn.chats[jid] || { id: jid }), metadata: meta }
+}
+return meta
+}
+} catch {}
+return cached?.data || conn.chats?.[jid]?.metadata || {}
+}
+
 const isNumber = (x) => typeof x === 'number' && !isNaN(x)
 const delay = (ms) =>
 isNumber(ms) &&
@@ -286,8 +313,9 @@ fAutoDown: false,
 fAudios: false,
 fMenu: true
 }
-let settings = global.db.data.settings[this.user.jid]
-if (typeof settings !== 'object') global.db.data.settings[this.user.jid] = {}
+const botSettingsKey = this.user?.jid || (this.user?.id ? this.decodeJid(this.user.id) : 'default')
+let settings = global.db.data.settings[botSettingsKey]
+if (typeof settings !== 'object') global.db.data.settings[botSettingsKey] = {}
 if (settings) {
 if (!("self" in settings)) settings.self = false
 if (!("restrict" in settings)) settings.restrict = true
@@ -312,7 +340,7 @@ if (!('moneBot' in settings)) settings.moneBot = global.currency
 if (!('expeBot' in settings)) settings.expeBot = global.currency2
 if (!('emBot' in settings)) settings.emBot = global.emoji
 } else
-global.db.data.settings[this.user.jid] = {
+global.db.data.settings[botSettingsKey] = {
 self: false,
 restrict: true,
 fJadi: false,
@@ -340,7 +368,8 @@ emBot: global.emoji
 console.error(e)
 }
 
-var settings = global.db.data.settings[this.user.jid]
+const activeBotKey = this.user?.jid || (this.user?.id ? this.decodeJid(this.user.id) : 'default')
+var settings = global.db.data.settings[activeBotKey] || {}
 let prefix
 const legacyDefaultPrefixes = [
 '*/i!#$%+£¢€¥^°=¶∆×÷π√✓©®&.\\-.@',
@@ -355,7 +384,11 @@ if (settings.prefix === defaultPrefix) {
 prefix = new RegExp('^[' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') + ']')
 } else if (settings.prefix.includes(',')) {
 const prefixes = settings.prefix.split(',').map((p) => p.trim()).filter(Boolean)
-prefix = new RegExp('^(' + prefixes.map((p) => p.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&')).join('|') + ')')
+prefix = prefixes.length
+? new RegExp('^(' + prefixes.map((p) => p.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&')).join('|') + ')')
+: new RegExp('^[' + defaultPrefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') + ']')
+} else if (/^[^a-zA-Z0-9\s]{2,}$/.test(settings.prefix)) {
+prefix = new RegExp('^[' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&') + ']')
 } else {
 prefix = new RegExp('^' + settings.prefix.replace(/[|\\{}()[\]^$+*.\-\^]/g, '\\$&'))
 }
@@ -386,9 +419,7 @@ let usedPrefix
 let _user = global.db.data && global.db.data.users && global.db.data.users[m.sender]
 
 const groupMetadata = m.isGroup
-? (global.cachedGroupMetadata
-? await global.cachedGroupMetadata(m.chat).catch((_) => null)
-: await this.groupMetadata(m.chat).catch((_) => null)) || {}
+? await getSafeGroupMetadata(this, m.chat)
 : {}
 const participants = Array.isArray(groupMetadata?.participants) ? groupMetadata.participants : []
 
@@ -525,13 +556,7 @@ __dirname: ___dirname,
 __filename
 })
 } catch (e) {
-console.error(e)
-for (const number of global.owner) {
-const jid = String(number).replace(/[^0-9]/g, '') + '@s.whatsapp.net'
-const data = (await this.onWhatsApp(jid).catch(() => []))?.[0] || {}
-if (data.exists)
-m.reply(`../plugins/${name} » [ ${m.sender} ] » ${m.text}\n\`\`\`${format(e)}\`\`\`\n`.trim(), data.jid)
-}
+console.error(`[plugin.all:${name}]`, e)
 }
 }
 
@@ -561,6 +586,7 @@ return [re.exec(m.text), re]
 let match = matchCandidates.find((p) => p[0])
 
 if (typeof plugin.before === 'function') {
+try {
 if (
 await plugin.before.call(this, m, {
 match,
@@ -582,6 +608,9 @@ __filename
 })
 )
 continue
+} catch (beforeErr) {
+console.error(`[plugin.before:${name}]`, beforeErr)
+}
 }
 
 if (typeof plugin !== 'function') continue
@@ -726,21 +755,14 @@ if (!isPrems) m.toruexp = m.toruexp || plugin.toruexp || false
 m.torucoin = m.torucoin || plugin.torucoin || false
 } catch (e) {
 m.error = e
-console.error(e)
+console.error(`[plugin:${name}]`, e)
 if (e) {
 let text = format(e) || 'Error desconocido'
 for (let api in global.APIs) {
 let key = global.APIs[api].key
 if (key) text = text.replace(new RegExp(key, 'g'), 'Admin')
 }
-if (e.name)
-for (const number of global.owner) {
-const jid = String(number).replace(/[^0-9]/g, '') + '@s.whatsapp.net'
-const data = (await this.onWhatsApp(jid).catch(() => []))?.[0] || {}
-if (data.exists)
-m.reply(`[ ${name} ] » ${m.sender} » ${m.text}\n\`\`\`${format(e)}\`\`\`\n`.trim(), data.jid )
-}
-m.reply(text)
+await this.sendMessage(m.chat, { text }, { quoted: m }).catch(() => this.sendMessage(m.chat, { text }).catch(() => {}))
 }
 } finally {
 if (typeof plugin.after === 'function') {

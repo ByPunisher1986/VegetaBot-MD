@@ -20,11 +20,12 @@ global.tiempo = d.toLocaleString('es-AR', {hour: 'numeric', minute: 'numeric', s
 global.apis = 'https://api.delirius.store'
 global.nombre = m.pushName || 'Anónimo'
 global.packsticker = "• New Sticker"
-global.packsticker2 = `${botname}`
+global.packsticker2 = `${global.botname || 'VegetaBot'}`
 
+const senderNum = String(m?.sender || '').split('@')[0] || '0'
 global.fake = { contextInfo: { isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: channelRD.id, newsletterName: channelRD.name, serverMessageId: -1 }}}
-global.fkontak = { key: { participants:"0@s.whatsapp.net", "remoteJid": "status@broadcast", "fromMe": false, "id": "Halo" }, "message": { "contactMessage": { "vcard": `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:y\nitem1.TEL;waid=${m.sender.split('@')[0]}:${m.sender.split('@')[0]}\nitem1.X-ABLabel:Ponsel\nEND:VCARD` }}, "participant": "0@s.whatsapp.net" }
-global.rcanal = { contextInfo: { isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: channelRD.id, serverMessageId: 100, newsletterName: channelRD.name, }, externalAdReply: { title: `· · · ─ ┄ G O K U ┄ ─ · · ·`, body: `${textbot}`, mediaUrl: null, description: null, previewType: "PHOTO", thumbnailUrl: global.toruImg || global.gokuImg, mediaType: 1, renderLargerThumbnail: false },},}
+global.fkontak = { key: { participants:"0@s.whatsapp.net", "remoteJid": "status@broadcast", "fromMe": false, "id": "Halo" }, "message": { "contactMessage": { "vcard": `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:y\nitem1.TEL;waid=${senderNum}:${senderNum}\nitem1.X-ABLabel:Ponsel\nEND:VCARD` }}, "participant": "0@s.whatsapp.net" }
+global.rcanal = { contextInfo: { isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: channelRD.id, serverMessageId: 100, newsletterName: channelRD.name, }, externalAdReply: { title: `· · · ─ ┄ G O K U ┄ ─ · · ·`, body: `${global.textbot || ''}`, mediaUrl: null, description: null, previewType: "PHOTO", thumbnailUrl: global.toruImg || global.gokuImg, mediaType: 1, renderLargerThumbnail: false },},}
 
 }
 export default handler

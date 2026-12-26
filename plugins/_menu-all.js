@@ -29,10 +29,13 @@ const phone = PhoneNumber('+' + userId)
 pais = phone.getRegionCode() || 'Desconocido'
 }
 } catch {}
+const safeBotName = global.botname || 'VegetaBot'
+const safeTextBot = global.textbot || ''
+const safeVs = global.vs || '2.5.6'
 let menuAll = `▢ *Prefix* : (/ # - . ,)
 ▢ *Usuario* : @${name}
-▢ *Version* : ${vs}_mx-ls
-▢ *Modo* : Privado.
+▢ *Version* : ${safeVs}_mx-ls
+▢ *Modo* : ${m.isGroup ? 'Grupal' : 'Privado'}.
 ${readMore}
 ⚶⭒ \`Informacion\` 
 \t㊙ *${usedPrefix}menuaudio*
@@ -150,32 +153,15 @@ ${readMore}
 \tᗢ *${usedPrefix}file+*  ⧾  query
 \tᗢ *${usedPrefix}file-*  ⧾  query
 
-> ${textbot}`
+> ${safeTextBot}`
 try {
-await conn.sendMessage(m.chat, {
-text: menuAll,
-contextInfo: {
-forwardingScore: 1,
-isForwarded: false,
-externalAdReply: {
-showAdAttribution: false,
-renderLargerThumbnail: true,
-title: botname,
-body: textbot,
-containsAutoReply: true,
-mediaType: 1,
-thumbnailUrl: global.gokuMenu,
-sourceUrl: global.botcanal || ''
-}
-}
-}, { quoted: m })
-} catch {
 await conn.sendMessage(m.chat, { text: menuAll }, { quoted: m })
+} catch {
+await conn.sendMessage(m.chat, { text: menuAll })
 }
-//conn.sendMessage(m.chat, { text: menuAll, mentions: [m.sender], contextInfo: { externalAdReply: { title: botname, body: textbot, thumbnail: thumbBot, sourceUrl: null, mediaType: 1, renderLargerThumbnail: true }}}, { quoted: m })
 } catch (e) {
-console.error(e)
-await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })
+console.error('[menu] error:', e)
+await conn.sendMessage(m.chat, { text: `Error en menú: ${e?.message || e}` }).catch(() => {})
 }
 }
 

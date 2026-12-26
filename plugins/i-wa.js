@@ -62,7 +62,11 @@ let random = `𝗕𝗶𝗲𝗻𝘃𝗲𝗻𝗶𝗱𝗼 𝗮𝗹 𝗺𝗲𝗻𝘂
 > *By Juan1986*
 Muy pronto estara disponible este menu con todas las funciones, Estamos en construcción!!!
 `
+try {
 await conn.sendMessage(m.chat, { image: { url: "https://od.lk/s/NTZfNDc2MzMwOTdf/menu_GokuBot.jpg" }, caption: random }, { quoted: m })
+} catch {
+await conn.sendMessage(m.chat, { text: random }, { quoted: m }).catch(() => conn.sendMessage(m.chat, { text: random }))
+}
 }
 
 //menu musica GokuBot 

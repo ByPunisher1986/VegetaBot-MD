@@ -134,7 +134,9 @@ export async function alanJsWa(options) {
     version,
     markOnlineOnConnect: false,
     generateHighQualityLinkPreview: true,
-    syncFullHistory: false
+    syncFullHistory: false,
+    defaultQueryTimeoutMs: 25000,
+    cachedGroupMetadata: async (jid) => sock?.chats?.[jid]?.metadata || undefined
   })
 
   let sock = makeWASocket(buildSubBotOptions(state))

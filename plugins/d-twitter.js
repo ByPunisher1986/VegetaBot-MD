@@ -1,58 +1,74 @@
 import axios from 'axios'
+import { downloadGenericVideo } from '../lib/ytdl-helper.js'
 
 let handler = async (m, { conn, args, usedPrefix, command }) => {
-if (!global.db.data.chats[m.chat].fDescargas && m.isGroup) {
-return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ descargas ]* estan desactivados...` }, { quoted: m })
+  if (!global.db.data.chats[m.chat].fDescargas && m.isGroup) {
+    return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ descargas ]* estan desactivados...` }, { quoted: m })
+  }
+
+  if (!args[0]) {
+    return conn.sendMessage(
+      m.chat,
+      { text: `ᗢ Proporciona un enlace de Twitter / X.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* https://x.com/xxx/status/123456` },
+      { quoted: m }
+    )
+  }
+  const url = args[0]
+  if (!/^(https?:\/\/)?(www\.|mobile\.)?(twitter\.com|x\.com)\//i.test(url)) {
+    return conn.sendMessage(m.chat, { text: `El enlace ingresado no es valido.` }, { quoted: m })
+  }
+
+  try {
+    await m.react('⏰')
+    const caption = `${global.botname || 'VegetaBot'}\n> ${global.textbot || ''}`
+
+    const mediaList = await fetchFxTwitter(url).catch(() => [])
+    if (mediaList.length) {
+      for (const media of mediaList.slice(0, 6)) {
+        if (media.type === 'photo') {
+          await conn.sendMessage(m.chat, { image: { url: media.url }, caption }, { quoted: m })
+        } else {
+          await conn.sendMessage(m.chat, { video: { url: media.url }, caption }, { quoted: m })
+        }
+      }
+      await m.react('✅')
+      return
+    }
+
+    const buffer = await downloadGenericVideo(url)
+    await conn.sendMessage(m.chat, { video: buffer, mimetype: 'video/mp4', caption }, { quoted: m })
+    await m.react('✅')
+  } catch (error) {
+    console.error(error)
+    await conn.sendMessage(m.chat, { text: `${error?.message || error}` }, { quoted: m })
+  }
 }
-
-if (!args[0]) return conn.sendMessage(m.chat, { text: `ᗢ Proporciona un enlace de Twitter.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* https://x.com/xxx/xxx/xxx` }, { quoted: m })
-if (!/^(https?:\/\/)?(www\.)?(twitter\.com|x\.com)\//i.test(args[0])) return conn.sendMessage(m.chat, { text: `El enlace ingresado no es valido.` }, { quoted: m })
-try {
-await m.react("⏰")
-let data = await vxtwitter(args[0])
-let { metadata, download } = data
-let uploadedDate = new Date(metadata.uploaded);
-let formattedDate = uploadedDate.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric',month: 'long', day: 'numeric' })
-
-for (let media of download) {
-if (media.tipo === "image/jpg") {
-await conn.sendMessage(m.chat, { image: { url: media.dl_url }, caption: `${botname}\n> ${textbot}` }, { quoted: m })
-await m.react("✅")
-} else if (media.tipo === "video/mp4") {
-await conn.sendMessage(m.chat, { video: { url: media.dl_url }, caption: `${botname}\n> ${textbot}` }, { quoted: m })
-await m.react("✅")
-}}} catch (error) {
-console.error(error)
-conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m })
-}}
 
 handler.command = ['tw', 'twitter', 'x']
 export default handler
 
-async function vxtwitter(url) {
-if (/x.com/.test(url)) {
-url = url.replace("x.com", "twitter.com");
-}
-
-let { data } = await axios.get(url.replace("twitter.com", "api.vxtwitter.com")).catch(e => e.response);
-
-return {
-metadata: {
-title: data.text,
-id: data.tweetID,
-likes: data.likes.toLocaleString(),
-replies: data.replies.toLocaleString(),
-retweets: data.retweets.toLocaleString(),
-uploaded: new Date(data.date),
-author: data.user_name
-},
-download: data.media_extended.map((a) => ({
-tipo: a.type === "image" ? "image/jpg" : "video/mp4", 
-dl_url: a.url 
-}))
-}
-}
-
-function toNum(number) {
-if (number >= 1000 && number < 1000000) { return (number / 1000).toFixed(1) + 'k' } else if (number >= 1000000) { return (number / 1000000).toFixed(1) + 'M' } else if (number <= -1000 && number > -1000000) { return (number / 1000).toFixed(1) + 'k' } else if (number <= -1000000) { return (number / 1000000).toFixed(1) + 'M' } else { return number.toString() }
+async function fetchFxTwitter(rawUrl) {
+  const match = String(rawUrl).match(/(?:twitter\.com|x\.com)\/([^/\s]+)\/status\/(\d+)/i)
+  if (!match) return []
+  const [, user, statusId] = match
+  const { data } = await axios.get(`https://api.fxtwitter.com/${user}/status/${statusId}`, {
+    timeout: 12000,
+    headers: { 'User-Agent': 'VegetaBot-MD/2.5' }
+  })
+  const tweet = data?.tweet
+  const media = tweet?.media
+  if (!media) return []
+  const items = []
+  for (const v of media.videos || []) {
+    if (v?.url) items.push({ type: 'video', url: v.url })
+  }
+  for (const p of media.photos || []) {
+    if (p?.url) items.push({ type: 'photo', url: p.url })
+  }
+  if (!items.length && Array.isArray(media.all)) {
+    for (const a of media.all) {
+      if (a?.url) items.push({ type: a.type === 'photo' ? 'photo' : 'video', url: a.url })
+    }
+  }
+  return items
 }

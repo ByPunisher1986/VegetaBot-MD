@@ -231,7 +231,7 @@ function buildConnectionOptions(authState, version) {
     },
     msgRetryCounterCache,
     userDevicesCache,
-    defaultQueryTimeoutMs: undefined,
+    defaultQueryTimeoutMs: 25000,
     cachedGroupMetadata: async (jid) => globalThis.conn?.chats?.[jid]?.metadata || undefined,
     version,
     keepAliveIntervalMs: 55000,

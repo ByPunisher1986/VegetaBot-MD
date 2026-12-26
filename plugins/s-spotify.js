@@ -1,225 +1,123 @@
-
-import fetch from 'node-fetch'
 import axios from 'axios'
+import yts from 'yt-search'
+import { downloadYouTubeMedia } from '../lib/ytdl-helper.js'
 
-const MAX_FILE_SIZE_MB = 80
 const CACHE_TIME = 10 * 60 * 1000
-let spotifyCache = {}
+const spotifyCache = {}
 
-function formatNumber(num) {
-return num.toLocaleString('en-US')
-}
-
-async function getSize(url) {
-try {
-const res = await axios.head(url)
-const len = res.headers['content-length']
-return len ? parseInt(len, 10) : 0
-} catch {
-return 0
-}
+function formatDuration(sec) {
+  const s = Number(sec) || 0
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${m}:${String(r).padStart(2, '0')}`
 }
 
-function formatSize(bytes) {
-const units = ['B', 'KB', 'MB', 'GB']
-let i = 0
-while (bytes >= 1024 && i < units.length - 1) {
-bytes /= 1024
-i++
-}
-return `${bytes.toFixed(2)} ${units[i]}`
-}
-
-function formatDuration(ms) {
-const seconds = Math.floor(ms / 1000)
-const minutes = Math.floor(seconds / 60)
-const secs = seconds % 60
-return `${minutes}:${secs.toString().padStart(2, '0')}`
-}
-
-async function searchSpotify(query) {
-try {
-const api = `https://api.delirius.store/search/spotify?q=${encodeURIComponent(query)}&limit=10`
-const res = await fetch(api)
-const data = await res.json()
-
-if (data && data.data && Array.isArray(data.data)) {
-return data.data
-}
-return []
-} catch (e) {
-console.error('Error en búsqueda de Spotify:', e)
-return []
-}
-}
-
-async function downloadSpotify(url) {
-try {
-const api = `https://api.delirius.store/download/spotifydl?url=${encodeURIComponent(url)}`
-const res = await fetch(api)
-const data = await res.json()
-
-if (data && data.data && data.data.download) {
-return {
-link: data.data.download,
-title: data.data.title || 'Unknown',
-artist: data.data.author || 'Unknown',
-thumbnail: data.data.image || null
-}
-}
-return null
-} catch (e) {
-console.error('Error al descargar:', e)
-return null
-}
+async function searchTracks(query) {
+  try {
+    const { data } = await axios.get(`https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=10`, {
+      timeout: 10000,
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    })
+    if (Array.isArray(data?.data) && data.data.length) {
+      return data.data.map((t) => ({
+        title: t.title || 'Sin título',
+        artist: t.artist?.name || 'Desconocido',
+        duration: formatDuration(t.duration),
+        url: t.link || ''
+      }))
+    }
+  } catch {}
+  const yt = await yts(query)
+  return (yt?.videos || []).slice(0, 10).map((v) => ({
+    title: v.title,
+    artist: v.author?.name || 'YouTube',
+    duration: v.timestamp || '¿?',
+    url: v.url
+  }))
 }
 
 var handler = async (m, { text, conn, usedPrefix, command }) => {
-if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
-return conn.sendMessage(m.chat, { text: `📍 Los comandos de *[ búsquedas ]* están desactivados...` }, { quoted: m })
-}
+  if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
+    return conn.sendMessage(m.chat, { text: `📍 Los comandos de *[ búsquedas ]* están desactivados...` }, { quoted: m })
+  }
 
-if (!text) {
-return conn.sendMessage(m.chat, { text: `ᗢ Proporcione una búsqueda en Spotify.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Shape of You` }, { quoted: m })
-}
+  if (!text) {
+    return conn.sendMessage(
+      m.chat,
+      { text: `ᗢ Proporcione una búsqueda musical.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Shape of You` },
+      { quoted: m }
+    )
+  }
 
-try {
-await m.react('⏰')
+  try {
+    await m.react('⏰')
+    const results = await searchTracks(text)
+    if (!results.length) {
+      return conn.sendMessage(m.chat, { text: `No se encontraron resultados para: *${text}*` }, { quoted: m })
+    }
 
-const results = await searchSpotify(text)
+    spotifyCache[m.sender] = { results, timestamp: Date.now() }
 
-if (!results.length) {
-return conn.sendMessage(m.chat, { text: `No se encontraron resultados para: *${text}*` }, { quoted: m })
-}
+    let caption = `· ┄ · ⊸ 𔓕 *Spotify / Música  :  Search*\n\n`
+    caption += `\t＃ *Búsqueda* : ${text}\n`
+    caption += `\t＃ *Resultados* : *${results.length}* canciones\n\n`
+    caption += `📍 Responda con un número del *1* al *${results.length}* para descargar.\n\n`
 
-// Guardar en caché
-spotifyCache[m.sender] = { 
-results: results, 
-timestamp: Date.now() 
-}
+    for (let i = 0; i < results.length; i++) {
+      const track = results[i]
+      caption += `*${i + 1}.* ${track.title} — _${track.artist}_ (${track.duration})\n`
+    }
+    caption += `\n> ${global.textbot || ''}`
 
-let caption = `· ┄ · ⊸ 𔓕 *Spotify  :  Search*\n\n`
-caption += `\t＃ *Búsqueda* : ${text}\n`
-caption += `\t＃ *Resultados* : *${results.length}* canciones\n`
-caption += `\t＃ *Fuente* : Spotify\n\n📍  Responda a este mensaje con el numero correspondiente.\n\n\n`
-
-for (let i = 0; i < results.length; i++) {
-const track = results[i]
-caption += `⧡ *${i + 1}* : ${track.id}\n`
-caption += `⧡ *Titulo* : ${track.title}\n`
-caption += `⧡ *Duracion* : ${track.duration || '¿?'}\n`
-caption += `⧡ *Enlace* : ${track.url || '¿?'}\n\n\n`
-}
-
-caption += `> ${textbot}`
-
-const thumbnail = results[0].image || results[0].thumbnail || null
-
-if (thumbnail) {
-const thumbData = (await conn.getFile(thumbnail))?.data
-await conn.sendMessage(m.chat, { text: caption, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ Spotify : Search ⧿", body: botname, thumbnail: thumbData, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-} else {
-await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
-}
-
-await m.react('✅')
-} catch (e) {
-console.error('Error en comando spotify:', e)
-await conn.sendMessage(m.chat, { 
-text: `${e.message}` }, { quoted: m })
-}
+    await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
+    await m.react('✅')
+  } catch (e) {
+    console.error('Error en comando spotifys:', e)
+    await conn.sendMessage(m.chat, { text: `${e?.message || e}` }, { quoted: m })
+  }
 }
 
 handler.before = async (m, { conn }) => {
-if (!m.text) return false
+  if (!m.text) return false
+  const match = m.text.trim().match(/^(\d{1,2})$/)
+  if (!match) return false
 
-// Detectar si el mensaje es solo un número del 1 al 10
-const match = m.text.trim().match(/^(\d{1,2})$/i)
-if (!match) return false
+  const userCache = spotifyCache[m.sender]
+  if (!userCache) return false
 
-const userCache = spotifyCache[m.sender]
-if (!userCache) return false
+  const index = parseInt(match[1], 10) - 1
+  if (Date.now() - userCache.timestamp > CACHE_TIME) {
+    delete spotifyCache[m.sender]
+    await conn.sendMessage(m.chat, { text: `📍 La lista ha expirado. Vuelva a usar el comando.` }, { quoted: m })
+    return true
+  }
+  const track = userCache.results[index]
+  if (!track) return false
 
-const index = parseInt(match[1]) - 1
-if (Date.now() - userCache.timestamp > CACHE_TIME) {
-delete spotifyCache[m.sender]
-await conn.sendMessage(m.chat, {
-text: `📍 La lista ha expirado. Vuelva a usar el comando.`
-}, { quoted: m })
-return true
-}
-if (!userCache.results[index]) return false
+  try {
+    await m.react('⏰')
+    let ytUrl = /youtu\.be|youtube\.com/i.test(track.url) ? track.url : null
+    if (!ytUrl) {
+      const res = await yts(`${track.title} ${track.artist} audio`)
+      ytUrl = res?.videos?.[0]?.url
+    }
+    if (!ytUrl) throw new Error('No se encontró fuente de audio para esa canción.')
 
-const track = userCache.results[index]
-
-try {
-await m.react('⏰')
-
-const downloadData = await downloadSpotify(track.url)
-
-if (!downloadData) {
-return conn.sendMessage(m.chat, { text: `No se pudo descargar la canción, intente con otra.` }, { quoted: m })
-}
-
-const size = await getSize(downloadData.link)
-const mb = size / (1024 * 1024)
-const sendAsDoc = mb > MAX_FILE_SIZE_MB
-
-const caption = `${botname}\n> ${textbot}`
-
-if (sendAsDoc) {
-await conn.sendMessage(m.chat, { document: { url: downloadData.link }, fileName: `${downloadData.title} - ${downloadData.artist}.mp3`, mimetype: 'audio/mpeg', caption }, { quoted: m })
-} else {
-await conn.sendMessage(m.chat, { audio: { url: downloadData.link }, fileName: `${downloadData.title} - ${downloadData.artist}.mp3`, mimetype: 'audio/mpeg', ptt: false, caption }, { quoted: m })
-}
-
-await m.react('✅')
-} catch (e) {
-console.error('Error al descargar:', e)
-await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })
-}
+    const audioBuffer = await downloadYouTubeMedia(ytUrl, 'audio')
+    const fileName = `${track.title} - ${track.artist}`.replace(/[\\/:*?"<>|]/g, '').slice(0, 80) + '.mp3'
+    await conn.sendMessage(
+      m.chat,
+      { audio: audioBuffer, fileName, mimetype: 'audio/mpeg', ptt: false },
+      { quoted: m }
+    )
+    await m.react('✅')
+    return true
+  } catch (e) {
+    console.error('Error al descargar en spotifys:', e)
+    await conn.sendMessage(m.chat, { text: `${e?.message || e}` }, { quoted: m })
+    return true
+  }
 }
 
 handler.command = ['spotifys', 'sp', 'spys']
 export default handler
-
-
-
-/*
-
-import fetch from 'node-fetch'
-const handler = async (m, { conn, text, usedPrefix, command }) => {
-if (!global.db.data.chats[m.chat].fSearch && m.isGroup) {
-return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ búsquedas ]* estan desactivados...` }, { quoted: m })
-}
-if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione una busqueda en Spotify.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Golden Brown` }, { quoted: m })
-try {
-await m.react("⏰")
-const res = await fetch(`https://api.delirius.store/search/spotify?q=${text}&limit=10`)
-const json = await res.json()
-const toru = json.data
-if (!toru || toru.length < 2) return conn.sendMessage(m.chat, { text: `No se han encontrado resultados en Spotify.` }, { quoted: m })
-const maxItems = Math.min(toru.length, 10)
-
-let mensaje = `· ┄ · ⊸ 𔓕 *Spotify  :  Search*\n\n\t＃ *Busqueda* : ${text}\n\t＃ *Resultados* : *${maxItems}* results\n\t＃ *Fuente* : Spotify \n\n\n`
-
-let listado = toru.map(t => {
-return `⧡ *ID* : ${t.id}
-⧡ *Titulo* : ${t.title}
-⧡ *Duracion* : ${t.duration}
-⧡ *Enlace* : ${t.url}`
-}).join('\n\n\n')
-const thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/suuskr.jpg`)).arrayBuffer())
-await conn.sendMessage(m.chat, { text: mensaje + listado, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ Spotify : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-await m.react("✅")
-} catch (e) {
-await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })
-}}
-
-handler.command = ['spys', 'spotifys']
-export default handler
-
-const more = String.fromCharCode(8206)
-const readMore = more.repeat(4001)
-  
-*/
