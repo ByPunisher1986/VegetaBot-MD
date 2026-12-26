@@ -1,218 +1,150 @@
-import fetch from 'node-fetch'
+import axios from 'axios'
 
-let handler = async (m, { conn, command, usedPrefix }) => {
-if (!global.db.data.chats[m.chat].fReaction && m.isGroup) {
-return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ reaccion ]* estan desactivados...` }, { quoted: m })
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+async function searchTenorMp4(query) {
+  const slug = encodeURIComponent(String(query || 'anime').trim().toLowerCase().replace(/\s+/g, '-'))
+  const { data } = await axios.get(`https://tenor.com/search/${slug}-gifs`, {
+    headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' },
+    timeout: 10000,
+  })
+  return [...new Set((String(data).match(/https:\/\/media\.tenor\.com\/[^"'\s\\]+\.mp4/g) || []))]
 }
 
-let mentionedJid = await m.mentionedJid
-let userId = mentionedJid.length > 0 ? mentionedJid[0] : (m.quoted ? await m.quoted.sender : m.sender)
-let from = await (async () => global.db.data.users[m.sender].name || (async () => { try { const n = await conn.getName(m.sender); return typeof n === 'string' && n.trim() ? n : m.sender.split('@')[0] } catch { return m.sender.split('@')[0] } })())()
-let who = await (async () => global.db.data.users[userId].name || (async () => { try { const n = await conn.getName(userId); return typeof n === 'string' && n.trim() ? n : userId.split('@')[0] } catch { return userId.split('@')[0] } })())()
-let str, query
-switch (command) {
-case 'angry': case 'enojado':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está enojado/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  está enojado/a con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime angry'
-break
-case 'bath': case 'bañarse':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se está bañando!  ⚶` : `[ @${from.split(`@`)[0]} ]  está bañando a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime bath'
-break
-case 'bite': case 'morder':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se mordió a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  mordió a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime bite'
-break
-case 'bleh': case 'lengua':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  saca la lengua!  ⚶` : `[ @${from.split(`@`)[0]} ]  le sacó la lengua a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime bleh'
-break
-case 'blush': case 'sonrojarse':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se sonrojó!  ⚶` : `[ @${from.split(`@`)[0]} ]  se sonrojó por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime blush'
-break
-case 'bored': case 'aburrido':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está aburrido/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  está aburrido/a de  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime bored'
-break
-case 'clap': case 'aplaudir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está aplaudiendo!  ⚶` : `[ @${from.split(`@`)[0]} ]  está aplaudiendo por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime clap'
-break
-case 'coffee': case 'cafe': case 'café':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está tomando café!  ⚶` : `[ @${from.split(`@`)[0]} ]  está tomando café con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime coffee'
-break
-case 'cry': case 'llorar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está llorando!  ⚶` : `[ @${from.split(`@`)[0]} ]  está llorando por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime cry'
-break
-case 'cuddle': case 'acurrucarse':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se acurrucó con sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  se acurrucó con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime cuddle'
-break
-case 'dance': case 'bailar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está bailando!  ⚶` : `[ @${from.split(`@`)[0]} ]  está bailando con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime dance'
-break
-case 'drunk': case 'borracho':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está borracho!  ⚶` : `[ @${from.split(`@`)[0]} ]  está borracho con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime drunk'
-break
-case 'eat': case 'comer':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está comiendo!  ⚶` : `[ @${from.split(`@`)[0]} ]  está comiendo con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime eat'
-break
-case 'facepalm': case 'palmada':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se da una palmada en la cara!  ⚶` : `[ @${from.split(`@`)[0]} ]  se frustra y se da una palmada en la cara por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime facepalm'
-break
-case 'happy': case 'feliz':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está feliz!  ⚶` : `[ @${from.split(`@`)[0]} ]  está feliz por  [ @${who.split(`@`)[0]} ]!  ⚶`;
-query = 'anime happy';
-break
-case 'hug': case 'abrazar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se abrazó a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  abrazó a  [ @${who.split(`@`)[0]} ]!  ⚶`;
-query = 'anime hug'
-break
-case 'kill': case 'matar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se mató a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  mató a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime kill'
-break
-case 'kiss': case 'muak':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se besó a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  besó a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime kiss'
-break
-case 'laugh': case 'reirse':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se ríe! (≧▽≦)` : `[ @${from.split(`@`)[0]} ]  se está riendo de  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime laugh'
-break
-case 'lick': case 'lamer':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se lamió a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  lamió a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime lick'
-break
-case 'slap': case 'bofetada':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se golpeó a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  le dio una bofetada a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime slap'
-break
-case 'sleep': case 'dormir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está durmiendo profundamente!  ⚶` : `[ @${from.split(`@`)[0]} ]  duerme junto a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime sleep'
-break
-case 'smoke': case 'fumar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está fumando!  ⚶` : `[ @${from.split(`@`)[0]} ]  está fumando con  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime smoke'
-break
-case 'spit': case 'escupir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se escupió a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  escupió a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime spit'
-break
-case 'step': case 'pisar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se pisó a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  pisó a  [ @${who.split(`@`)[0]} ]! sin piedad  ⚶`
-query = 'anime step'
-break
-case 'think': case 'pensar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está pensando!  ⚶` : `[ @${from.split(`@`)[0]} ]  está pensando en  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime think'
-break
-case 'love': case 'enamorado': case 'enamorada':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está enamorado/a de sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  está enamorado/a de  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime love'
-break
-case 'pat': case 'palmadita': case 'palmada':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se da palmaditas de autoapoyo!  ⚶` : `[ @${from.split(`@`)[0]} ]  acaricia suavemente a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime pat'
-break
-case 'poke': case 'picar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se da un toque curioso!  ⚶` : `[ @${from.split(`@`)[0]} ]  da un golpecito a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime poke'
-break
-case 'pout': case 'pucheros':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  hace pucheros!  ⚶` : `[ @${from.split(`@`)[0]} ]  está haciendo pucheros por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime pout'
-break
-case 'punch': case 'pegar': case 'golpear':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se golpeó a sí mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  golpea a  [ @${who.split(`@`)[0]} ]! con todas sus fuerzas  ⚶`
-query = 'anime punch'
-break
-case 'preg': case 'preñar': case 'embarazar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se embarazó solito/a... misterioso!  ⚶` : `[ @${from.split(`@`)[0]} ]  le regaló 9 meses de espera a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime preg'
-break
-case 'sprint': case 'correr':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está haciendo cardio... o eso dice!  ⚶` : `[ @${from.split(`@`)[0]} ]  sale disparado/a al ver a  [ @${who.split(`@`)[0]} ] acercarse!  ⚶`
-query = 'anime run'
-break
-case 'sad': case 'triste':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  contempla la lluvia con expresión triste!  ⚶` : `[ @${from.split(`@`)[0]} ]  mira por la ventana y piensa en  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime sad'
-break
-case 'scared': case 'asustada': case 'asustado':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se asusta!  ⚶` : `[ @${from.split(`@`)[0]} ]  está aterrorizado/a de  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime scared'
-break
-case 'seduce': case 'seducir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  susurra versos de amor al aire!  ⚶` : `[ @${from.split(`@`)[0]} ]  lanza una mirada que derrite a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime seduce'
-break
-case 'shy': case 'timido': case 'timida':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  no sabe cómo actuar... se pone rojo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  baja la mirada tímidamente frente a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime shy'
-break
-case 'walk': case 'caminar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  pasea!  ⚶` : `[ @${from.split(`@`)[0]} ]  está caminando con  [ @${who.split(`@`)[0]} ]!  ⚶`;
-query = 'anime walk' 
-break
-case 'dramatic': case 'drama':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está montando un show digno de un Oscar!  ⚶` : `[ @${from.split(`@`)[0]} ]  está actuando dramáticamente por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime dramatic'
-break
-case 'kisscheek': case 'beso':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se besó la mejilla con cariño!  ⚶` : `[ @${from.split(`@`)[0]} ]  besó la mejilla de  [ @${who.split(`@`)[0]} ] con ternura!  ⚶`
-query = 'anime kisscheek'
-break
-case 'wink': case 'guiñar':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se guiñó el ojo a sí mismo/a en el espejo!  ⚶` : `[ @${from.split(`@`)[0]} ]  le guiñó el ojo a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime wink'
-break
-case 'cringe': case 'avergonzarse':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  siente cringe!  ⚶` : `[ @${from.split(`@`)[0]} ]  siente cringe por  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime cringe'
-break
-case 'smug': case 'presumir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está presumiendo mucho últimamente!  ⚶` : `[ @${from.split(`@`)[0]} ]  está presumiendo a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime smug'
-break
-case 'smile': case 'sonreir':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  está sonriendo!  ⚶` : `[ @${from.split(`@`)[0]} ]  le sonrió a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime smile'
-break
-case 'handhold': case 'mano':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se dio la mano consigo mismo/a!  ⚶` : `[ @${from.split(`@`)[0]} ]  le agarró la mano a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime handhold'
-break
-case 'bullying': case 'bully':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se hace bullying solo… alguien abrácelo!  ⚶` : `[ @${from.split(`@`)[0]} ]  le está haciendo bullying a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime bullying'
-break
-case 'wave': case 'hola': case 'ola':
-str = from === who ? `[ @${from.split(`@`)[0]} ]  se saludó a sí mismo/a en el espejo!  ⚶` : `[ @${from.split(`@`)[0]} ]  está saludando a  [ @${who.split(`@`)[0]} ]!  ⚶`
-query = 'anime wave'
-break
-}
-if (m.isGroup) {
-try {
-const res = await fetch(`https://api.delirius.store/search/tenor?q=${query}`)
-const json = await res.json()
-const gifs = json.data
-if (!gifs || gifs.length === 0) return conn.sendMessage(m.chat, { text: `No se han encontrado resultados.` }, { quoted: m })
-const randomGif = gifs[Math.floor(Math.random() * gifs.length)].mp4
-conn.sendMessage(m.chat, { video: { url: randomGif }, gifPlayback: true, caption: str, mentions: [from, who] }, { quoted: m })
-} catch (e) {
-return conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })
-}}}
+let handler = async (m, { conn, command }) => {
+  if (!global.db.data.chats[m.chat]?.fReaction && m.isGroup) {
+    return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ reaccion ]* estan desactivados...` }, { quoted: m })
+  }
 
-handler.command = ['angry', 'enojado', 'bath', 'bañarse', 'bite', 'morder', 'bleh', 'lengua', 'blush', 'sonrojarse', 'bored', 'aburrido', 'clap', 'aplaudir', 'coffee', 'cafe', 'café', 'cry', 'llorar', 'cuddle', 'acurrucarse', 'dance', 'bailar', 'drunk', 'borracho', 'eat', 'comer', 'facepalm', 'palmada', 'happy', 'feliz', 'hug', 'abrazar', 'kill', 'matar', 'kiss', 'muak', 'laugh', 'reirse', 'lick', 'lamer', 'slap', 'bofetada', 'sleep', 'dormir', 'smoke', 'fumar', 'spit', 'escupir', 'step', 'pisar', 'think', 'pensar', 'love', 'enamorado', 'enamorada', 'pat', 'palmadita', 'palmada', 'poke', 'picar', 'pout', 'pucheros', 'punch', 'pegar', 'golpear', 'preg', 'preñar', 'embarazar', 'sprint', 'correr', 'sad', 'triste', 'scared', 'asustada', 'asustado', 'seduce', 'seducir', 'shy', 'timido', 'timida', 'walk', 'caminar', 'dramatic', 'drama', 'kisscheek', 'beso', 'wink', 'guiñar', 'cringe', 'avergonzarse', 'smug', 'presumir', 'smile', 'sonreir', 'bully', 'bullying', 'mano', 'handhold', 'ola', 'wave', 'hola']
+  const mentionedJid = (await m.mentionedJid) || []
+  const userId = mentionedJid.length > 0 ? mentionedJid[0] : (m.quoted ? await m.quoted.sender : m.sender)
+  const fromTag = String(m.sender || '').split('@')[0]
+  const whoTag = String(userId || m.sender || '').split('@')[0]
+  const sameUser = m.sender === userId
+
+  const reactions = {
+    angry: ['está enojado/a!', 'está enojado/a con', 'anime angry'],
+    enojado: ['está enojado/a!', 'está enojado/a con', 'anime angry'],
+    bath: ['se está bañando!', 'está bañando a', 'anime bath'],
+    'bañarse': ['se está bañando!', 'está bañando a', 'anime bath'],
+    bite: ['se mordió a sí mismo/a!', 'mordió a', 'anime bite'],
+    morder: ['se mordió a sí mismo/a!', 'mordió a', 'anime bite'],
+    bleh: ['saca la lengua!', 'le sacó la lengua a', 'anime bleh'],
+    lengua: ['saca la lengua!', 'le sacó la lengua a', 'anime bleh'],
+    blush: ['se sonrojó!', 'se sonrojó por', 'anime blush'],
+    sonrojarse: ['se sonrojó!', 'se sonrojó por', 'anime blush'],
+    bored: ['está aburrido/a!', 'está aburrido/a de', 'anime bored'],
+    aburrido: ['está aburrido/a!', 'está aburrido/a de', 'anime bored'],
+    clap: ['está aplaudiendo!', 'está aplaudiendo por', 'anime clap'],
+    aplaudir: ['está aplaudiendo!', 'está aplaudiendo por', 'anime clap'],
+    coffee: ['está tomando café!', 'está tomando café con', 'anime coffee'],
+    cafe: ['está tomando café!', 'está tomando café con', 'anime coffee'],
+    'café': ['está tomando café!', 'está tomando café con', 'anime coffee'],
+    cry: ['está llorando!', 'está llorando por', 'anime cry'],
+    llorar: ['está llorando!', 'está llorando por', 'anime cry'],
+    cuddle: ['se acurrucó consigo mismo/a!', 'se acurrucó con', 'anime cuddle'],
+    acurrucarse: ['se acurrucó consigo mismo/a!', 'se acurrucó con', 'anime cuddle'],
+    dance: ['está bailando!', 'está bailando con', 'anime dance'],
+    bailar: ['está bailando!', 'está bailando con', 'anime dance'],
+    drunk: ['está borracho/a!', 'está borracho/a con', 'anime drunk'],
+    borracho: ['está borracho/a!', 'está borracho/a con', 'anime drunk'],
+    eat: ['está comiendo!', 'está comiendo con', 'anime eat'],
+    comer: ['está comiendo!', 'está comiendo con', 'anime eat'],
+    facepalm: ['se da una palmada en la cara!', 'se frustra y se da una palmada en la cara por', 'anime facepalm'],
+    palmada: ['se da una palmada en la cara!', 'se frustra y se da una palmada en la cara por', 'anime facepalm'],
+    happy: ['está feliz!', 'está feliz por', 'anime happy'],
+    feliz: ['está feliz!', 'está feliz por', 'anime happy'],
+    hug: ['se abrazó a sí mismo/a!', 'abrazó a', 'anime hug'],
+    abrazar: ['se abrazó a sí mismo/a!', 'abrazó a', 'anime hug'],
+    kill: ['se mató a sí mismo/a!', 'mató a', 'anime kill'],
+    matar: ['se mató a sí mismo/a!', 'mató a', 'anime kill'],
+    kiss: ['se besó a sí mismo/a!', 'besó a', 'anime kiss'],
+    muak: ['se besó a sí mismo/a!', 'besó a', 'anime kiss'],
+    laugh: ['se ríe! (≧▽≦)', 'se está riendo de', 'anime laugh'],
+    reirse: ['se ríe! (≧▽≦)', 'se está riendo de', 'anime laugh'],
+    lick: ['se lamió a sí mismo/a!', 'lamió a', 'anime lick'],
+    lamer: ['se lamió a sí mismo/a!', 'lamió a', 'anime lick'],
+    slap: ['se golpeó a sí mismo/a!', 'le dio una bofetada a', 'anime slap'],
+    bofetada: ['se golpeó a sí mismo/a!', 'le dio una bofetada a', 'anime slap'],
+    sleep: ['está durmiendo profundamente!', 'duerme junto a', 'anime sleep'],
+    dormir: ['está durmiendo profundamente!', 'duerme junto a', 'anime sleep'],
+    smoke: ['está fumando!', 'está fumando con', 'anime smoke'],
+    fumar: ['está fumando!', 'está fumando con', 'anime smoke'],
+    spit: ['se escupió a sí mismo/a!', 'escupió a', 'anime spit'],
+    escupir: ['se escupió a sí mismo/a!', 'escupió a', 'anime spit'],
+    step: ['se pisó a sí mismo/a!', 'pisó sin piedad a', 'anime step'],
+    pisar: ['se pisó a sí mismo/a!', 'pisó sin piedad a', 'anime step'],
+    think: ['está pensando!', 'está pensando en', 'anime think'],
+    pensar: ['está pensando!', 'está pensando en', 'anime think'],
+    love: ['está enamorado/a de sí mismo/a!', 'está enamorado/a de', 'anime love'],
+    enamorado: ['está enamorado/a de sí mismo/a!', 'está enamorado/a de', 'anime love'],
+    enamorada: ['está enamorado/a de sí mismo/a!', 'está enamorado/a de', 'anime love'],
+    pat: ['se da palmaditas de autoapoyo!', 'acaricia suavemente a', 'anime head pat'],
+    palmadita: ['se da palmaditas de autoapoyo!', 'acaricia suavemente a', 'anime head pat'],
+    poke: ['se da un toque curioso!', 'da un golpecito a', 'anime poke'],
+    picar: ['se da un toque curioso!', 'da un golpecito a', 'anime poke'],
+    pout: ['hace pucheros!', 'está haciendo pucheros por', 'anime pout'],
+    pucheros: ['hace pucheros!', 'está haciendo pucheros por', 'anime pout'],
+    punch: ['se golpeó a sí mismo/a!', 'golpea con todas sus fuerzas a', 'anime punch'],
+    pegar: ['se golpeó a sí mismo/a!', 'golpea con todas sus fuerzas a', 'anime punch'],
+    golpear: ['se golpeó a sí mismo/a!', 'golpea con todas sus fuerzas a', 'anime punch'],
+    preg: ['se embarazó solito/a... misterioso!', 'le regaló 9 meses de espera a', 'anime shocked'],
+    'preñar': ['se embarazó solito/a... misterioso!', 'le regaló 9 meses de espera a', 'anime shocked'],
+    embarazar: ['se embarazó solito/a... misterioso!', 'le regaló 9 meses de espera a', 'anime shocked'],
+    sprint: ['está haciendo cardio... o eso dice!', 'sale disparado/a al ver acercarse a', 'anime run'],
+    correr: ['está haciendo cardio... o eso dice!', 'sale disparado/a al ver acercarse a', 'anime run'],
+    sad: ['contempla la lluvia con expresión triste!', 'mira por la ventana y piensa en', 'anime sad'],
+    triste: ['contempla la lluvia con expresión triste!', 'mira por la ventana y piensa en', 'anime sad'],
+    scared: ['se asusta!', 'está aterrorizado/a de', 'anime scared'],
+    asustada: ['se asusta!', 'está aterrorizado/a de', 'anime scared'],
+    asustado: ['se asusta!', 'está aterrorizado/a de', 'anime scared'],
+    seduce: ['susurra versos de amor al aire!', 'lanza una mirada que derrite a', 'anime wink'],
+    seducir: ['susurra versos de amor al aire!', 'lanza una mirada que derrite a', 'anime wink'],
+    shy: ['no sabe cómo actuar... se pone rojo/a!', 'baja la mirada tímidamente frente a', 'anime shy'],
+    timido: ['no sabe cómo actuar... se pone rojo/a!', 'baja la mirada tímidamente frente a', 'anime shy'],
+    timida: ['no sabe cómo actuar... se pone rojo/a!', 'baja la mirada tímidamente frente a', 'anime shy'],
+    walk: ['pasea!', 'está caminando con', 'anime walk'],
+    caminar: ['pasea!', 'está caminando con', 'anime walk'],
+    dramatic: ['está montando un show digno de un Oscar!', 'está actuando dramáticamente por', 'anime dramatic'],
+    drama: ['está montando un show digno de un Oscar!', 'está actuando dramáticamente por', 'anime dramatic'],
+    kisscheek: ['se besó la mejilla con cariño!', 'besó la mejilla de', 'anime cheek kiss'],
+    beso: ['se besó la mejilla con cariño!', 'besó la mejilla de', 'anime cheek kiss'],
+    wink: ['se guiñó el ojo en el espejo!', 'le guiñó el ojo a', 'anime wink'],
+    'guiñar': ['se guiñó el ojo en el espejo!', 'le guiñó el ojo a', 'anime wink'],
+    cringe: ['siente cringe!', 'siente cringe por', 'anime cringe'],
+    avergonzarse: ['siente cringe!', 'siente cringe por', 'anime cringe'],
+    smug: ['está presumiendo mucho últimamente!', 'está presumiendo ante', 'anime smug'],
+    presumir: ['está presumiendo mucho últimamente!', 'está presumiendo ante', 'anime smug'],
+    smile: ['está sonriendo!', 'le sonrió a', 'anime smile'],
+    sonreir: ['está sonriendo!', 'le sonrió a', 'anime smile'],
+    handhold: ['se dio la mano consigo mismo/a!', 'le agarró la mano a', 'anime handhold'],
+    mano: ['se dio la mano consigo mismo/a!', 'le agarró la mano a', 'anime handhold'],
+    bullying: ['se hace bullying solo… alguien abrácelo!', 'le está haciendo bullying a', 'anime bully'],
+    bully: ['se hace bullying solo… alguien abrácelo!', 'le está haciendo bullying a', 'anime bully'],
+    wave: ['se saludó en el espejo!', 'está saludando a', 'anime wave'],
+    hola: ['se saludó en el espejo!', 'está saludando a', 'anime wave'],
+    ola: ['se saludó en el espejo!', 'está saludando a', 'anime wave'],
+  }
+
+  const entry = reactions[command.toLowerCase()]
+  if (!entry) return
+  const [selfTxt, targetTxt, query] = entry
+  const str = sameUser
+    ? `[ @${fromTag} ] ${selfTxt} ⚶`
+    : `[ @${fromTag} ] ${targetTxt} [ @${whoTag} ]! ⚶`
+  const mentions = sameUser ? [m.sender] : [m.sender, userId]
+
+  try {
+    const mp4s = await searchTenorMp4(query)
+    if (!mp4s.length) return conn.sendMessage(m.chat, { text: str, mentions }, { quoted: m })
+    const randomMp4 = mp4s[Math.floor(Math.random() * mp4s.length)]
+    await conn.sendMessage(m.chat, { video: { url: randomMp4 }, gifPlayback: true, caption: str, mentions }, { quoted: m })
+  } catch (e) {
+    await conn.sendMessage(m.chat, { text: `📍 ${e?.message || e}` }, { quoted: m })
+  }
+}
+
+handler.command = ['angry', 'enojado', 'bath', 'bañarse', 'bite', 'morder', 'bleh', 'lengua', 'blush', 'sonrojarse', 'bored', 'aburrido', 'clap', 'aplaudir', 'coffee', 'cafe', 'café', 'cry', 'llorar', 'cuddle', 'acurrucarse', 'dance', 'bailar', 'drunk', 'borracho', 'eat', 'comer', 'facepalm', 'palmada', 'happy', 'feliz', 'hug', 'abrazar', 'kill', 'matar', 'kiss', 'muak', 'laugh', 'reirse', 'lick', 'lamer', 'slap', 'bofetada', 'sleep', 'dormir', 'smoke', 'fumar', 'spit', 'escupir', 'step', 'pisar', 'think', 'pensar', 'love', 'enamorado', 'enamorada', 'pat', 'palmadita', 'poke', 'picar', 'pout', 'pucheros', 'punch', 'pegar', 'golpear', 'preg', 'preñar', 'embarazar', 'sprint', 'correr', 'sad', 'triste', 'scared', 'asustada', 'asustado', 'seduce', 'seducir', 'shy', 'timido', 'timida', 'walk', 'caminar', 'dramatic', 'drama', 'kisscheek', 'beso', 'wink', 'guiñar', 'cringe', 'avergonzarse', 'smug', 'presumir', 'smile', 'sonreir', 'bully', 'bullying', 'mano', 'handhold', 'ola', 'wave', 'hola']
 handler.group = true
 
 export default handler

@@ -5,24 +5,28 @@ if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
 }
 
-let member = participants.map(u => u.id)
-if(!text) {
-var sum = member.length
-} else {
-var sum = text} 
+let member = participants.map(u => u.id).filter(Boolean)
+const parsedLimit = parseInt(text, 10)
+const sum = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, member.length) : member.length
 var total = 0
 var sider = []
 for (let i = 0; i < sum; i++) {
-let users = m.isGroup ? participants.find(u => u.id == member[i]) : {}
-if ((typeof global.db.data.users[member[i]] == 'undefined' || global.db.data.users[member[i]].chat == 0) && !users.isAdmin && !users.isSuperAdmin) { 
-if (typeof global.db.data.users[member[i]] !== 'undefined'){
-if (global.db.data.users[member[i]].whitelist == false){
+const memId = member[i]
+const part = m.isGroup ? participants.find(u => u.id === memId) : null
+const isPartAdmin = Boolean(part?.admin || part?.isAdmin || part?.isSuperAdmin)
+const dbUser = global.db.data.users[memId]
+if ((typeof dbUser === 'undefined' || !dbUser.chat) && !isPartAdmin) {
+if (typeof dbUser !== 'undefined') {
+if (!dbUser.whitelist) {
 total++
-sider.push(member[i])}
-}else {
+sider.push(memId)
+}
+} else {
 total++
-sider.push(member[i])}}}
-const delay = time => new Promise(res=>setTimeout(res,time))
+sider.push(memId)
+}
+}
+}
 
 switch (command) {
 

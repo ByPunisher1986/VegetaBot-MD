@@ -1,14 +1,13 @@
 import db from '../lib/database.js'
-const handler = async (m, { conn, text, command, usedPrefix }) => {
+const handler = async (m, { conn, text, command, usedPrefix, groupMetadata }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
 }
 
 try {
-const pp = await conn.profilePictureUrl(m.chat, 'image').catch(() => `${global.toruImg}`)
 let mentionedJid = await m.mentionedJid
 let who = mentionedJid && mentionedJid.length ? mentionedJid[0] : m.quoted && await m.quoted.sender ? await m.quoted.sender : null
-const groupInfo = await conn.groupMetadata(m.chat)
+const groupInfo = groupMetadata?.participants?.length ? groupMetadata : await conn.groupMetadata(m.chat)
 const ownerGroup = groupInfo.owner || m.chat.split`-`[0] + '@s.whatsapp.net'
 const ownerNums = (global.owner || []).map((v) => String(Array.isArray(v) ? v[0] : v).replace(/[^0-9]/g, '')).filter(Boolean)
 const isBotOwnerTarget = (jid) => ownerNums.includes(String(jid || '').split('@')[0].replace(/[^0-9]/g, ''))

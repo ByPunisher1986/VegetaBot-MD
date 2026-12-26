@@ -7,7 +7,7 @@ let mentionedJid = await m.mentionedJid
 let user = mentionedJid && mentionedJid.length ? mentionedJid[0] : m.quoted && await m.quoted.sender ? await m.quoted.sender : null
 if (!user) return conn.sendMessage(m.chat, { text: `ᗢ Responda o mencione a un usuario para asignarlo como admin.` }, { quoted: m })
 try {
-const groupInfo = await conn.groupMetadata(m.chat)
+const groupInfo = groupMetadata?.participants?.length ? groupMetadata : await conn.groupMetadata(m.chat)
 const ownerGroup = groupInfo.owner || m.chat.split('-')[0] + '@s.whatsapp.net'
 if (user === ownerGroup || groupInfo.participants.some(p => (p.id === user || p.lid === user || p.phoneNumber === user || p.jid === user) && p.admin))
 return conn.sendMessage(m.chat, { text: `El usuario ya es un administrador.` }, { quoted: m })

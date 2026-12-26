@@ -59,26 +59,13 @@ let caption = `> ${videoData.title}
 \`Audio\` o \`Audiodoc\`
 
 > ${textbot}`
-//const thumbnails = videoData.thumbnail
 let mensajeEnviado
 try {
-mensajeEnviado = await conn.sendMessage(m.chat, {
-text: caption,
-contextInfo: {
-forwardingScore: 1,
-isForwarded: false,
-externalAdReply: {
-showAdAttribution: false,
-renderLargerThumbnail: true,
-title: "⫶☰ YouTube : Play",
-body: botname,
-containsAutoReply: true,
-mediaType: 1,
-thumbnailUrl: videoData.thumbnail,
-sourceUrl: videoData.url || ''
+if (videoData.thumbnail) {
+mensajeEnviado = await conn.sendMessage(m.chat, { image: { url: videoData.thumbnail }, caption }, { quoted: m })
+} else {
+mensajeEnviado = await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
 }
-}
-}, { quoted: m })
 } catch {
 mensajeEnviado = await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
 }
@@ -204,38 +191,3 @@ return true
 handler.command = ['play', 'play2', 'ytplay']
 handler.tags = ["descargas"]
 export default handler
-
-async function tryAPI(url) {
-try {
-const res = await fetch(url)
-const data = await res.json()
-if (data?.status) return data
-} catch {}
-try {
-const res = await fetch(url)
-return await res.json()
-} catch {
-return null
-}
-}
-
-async function formatSize(bytes) {
-const units = ['B', 'KB', 'MB', 'GB']
-let i = 0
-if (!bytes || isNaN(bytes)) return 'Desconocido'
-while (bytes >= 1024 && i < units.length - 1) {
-bytes /= 1024
-i++
-}
-return `${bytes.toFixed(2)} ${units[i]}`
-}
-
-async function getSize(url) {
-try {
-const res = await axios.head(url)
-const length = res.headers['content-length']
-return length ? parseInt(length, 10) : null
-} catch {
-return null
-}
-}

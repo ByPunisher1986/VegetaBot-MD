@@ -1,4 +1,4 @@
-var handler = async (m, { conn, participants, usedPrefix, command }) => {
+var handler = async (m, { conn, participants, groupMetadata, usedPrefix, command }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
 }
@@ -6,7 +6,7 @@ let mentionedJid = await m.mentionedJid
 let user = mentionedJid && mentionedJid.length ? mentionedJid[0] : m.quoted && await m.quoted.sender ? await m.quoted.sender : null
 if (!user) return conn.sendMessage(m.chat, { text: `ᗢ Responda o mencione a un usuario para eliminarlo.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* @${m.sender.split`@`[0]}`, mentions: [m.sender] }, { quoted: m })
 try {
-const groupInfo = await conn.groupMetadata(m.chat)
+const groupInfo = groupMetadata?.participants?.length ? groupMetadata : await conn.groupMetadata(m.chat)
 const ownerGroup = groupInfo.owner || m.chat.split`-`[0] + '@s.whatsapp.net'
 const ownerNums = (global.owner || []).map((v) => String(Array.isArray(v) ? v[0] : v).replace(/[^0-9]/g, '')).filter(Boolean)
 if (user === conn.user.jid) return conn.sendMessage(m.chat, { text: `Solo puedes responder a usuarios, no al bot.` }, { quoted: m });

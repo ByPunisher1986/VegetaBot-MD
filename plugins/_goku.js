@@ -17,15 +17,15 @@ global.mes = d.toLocaleDateString('es', {month: 'long'})
 global.año = d.toLocaleDateString('es', {year: 'numeric'})
 global.tiempo = d.toLocaleString('es-AR', {hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true})
 
-global.apis = 'https://api.delirius.store'
+global.apis = ''
 global.nombre = m.pushName || 'Anónimo'
 global.packsticker = "• New Sticker"
 global.packsticker2 = `${global.botname || 'VegetaBot'}`
 
 const senderNum = String(m?.sender || '').split('@')[0] || '0'
-global.fake = { contextInfo: { isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: channelRD.id, newsletterName: channelRD.name, serverMessageId: -1 }}}
+global.fake = {}
 global.fkontak = { key: { participants:"0@s.whatsapp.net", "remoteJid": "status@broadcast", "fromMe": false, "id": "Halo" }, "message": { "contactMessage": { "vcard": `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:y\nitem1.TEL;waid=${senderNum}:${senderNum}\nitem1.X-ABLabel:Ponsel\nEND:VCARD` }}, "participant": "0@s.whatsapp.net" }
-global.rcanal = { contextInfo: { isForwarded: true, forwardedNewsletterMessageInfo: { newsletterJid: channelRD.id, serverMessageId: 100, newsletterName: channelRD.name, }, externalAdReply: { title: `· · · ─ ┄ G O K U ┄ ─ · · ·`, body: `${global.textbot || ''}`, mediaUrl: null, description: null, previewType: "PHOTO", thumbnailUrl: global.toruImg || global.gokuImg, mediaType: 1, renderLargerThumbnail: false },},}
+global.rcanal = {}
 
 }
 export default handler

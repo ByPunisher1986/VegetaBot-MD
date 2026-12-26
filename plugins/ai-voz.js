@@ -68,27 +68,29 @@ return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ inteligencia a
 }
 
   let listado = `• toru\n• gura\n• onix\n• ax`
-  if (!text.includes('=')) {
+  if (!text || !text.includes('=')) {
     return conn.sendMessage(m.chat, { text: `ᗢ Proporciona un texto mas el tipo de voz segun tu preferencia.\n\n> Voces disponibles:\n${listado}\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* hola, como estas=toru` }, { quoted: m });
   }
 
-  let [contenido, modelo] = text.split('=').map(v => v.trim().toLowerCase());
-
-
+  const idx = text.lastIndexOf('=');
+  const contenido = text.slice(0, idx).trim();
+  const modelo = text.slice(idx + 1).trim().toLowerCase();
+  if (!contenido || !modelos[modelo]) {
+    return conn.sendMessage(m.chat, { text: `📍 Modelo no válido o texto vacío.\n\n> Voces disponibles:\n${listado}` }, { quoted: m });
+  }
 
   try {
+    await m.react('⏰');
     const tts = await generarTTS(contenido, modelo);
 
     await conn.sendMessage(m.chat, {
-      audio: tts.buffer,
+      audio: Buffer.from(tts.buffer),
       mimetype: 'audio/mpeg',
       ptt: false
     }, { quoted: m });
-
+    await m.react('✅');
   } catch (e) {
-    await conn.reply(m.chat, `${e.message}`, m);
-  } finally {
-    if (msg?.key) await conn.sendMessage(m.chat, { delete: msg.key });
+    await conn.sendMessage(m.chat, { text: `📍 ${e?.message || e}` }, { quoted: m });
   }
 };
 

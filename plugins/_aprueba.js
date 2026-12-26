@@ -44,36 +44,37 @@ if (palabra.length >= 8) {
 expGanada = Math.floor(Math.random() * 3500); //difíciles
 monGanada = Math.floor(Math.random() * 3500); //difíciles
 }
-global.db.data.users[sender].toruexp += expGanada;
-global.db.data.users[sender].torucoin += monGanada;
+if (!global.db.data.users[sender]) global.db.data.users[sender] = {}
+global.db.data.users[sender].toruexp = (Number(global.db.data.users[sender].toruexp) || 0) + expGanada;
+global.db.data.users[sender].torucoin = (Number(global.db.data.users[sender].torucoin) || 0) + monGanada;
 gam.delete(sender);
-return `🎉  ¡Has ganado!\n- La palabra correcta era *[ ${palabra} ]*.\n\n> *Ganancias:*\n${toem} *${currency}* : +${monGanada}\n${toem2} *${currency2}* : +${expGanada}`;
+return `🎉  ¡Has ganado!\n- La palabra correcta era *[ ${palabra} ]*.\n\n> *Ganancias:*\n${global.toem || '🐉'} *${global.currency || 'Coins'}* : +${monGanada}\n${global.toem2 || '🔖'} *${global.currency2 || 'Exp'}* : +${expGanada}`;
 } else {
 return `${mostrarAhorcado(intentos)}\n\n${mensaje}`;
 }
 }
 
 let handler = async (m, { conn }) => {
-let users = global.db.data.users[m.sender]
 if (gam.has(m.sender)) {
 return conn.sendMessage(m.chat, { text: `📍  Tienes un juego ya iniciado.\n- Terminalo para otra partida...` }, { quoted: m })
 }
-let palabra = elegirPalabraAleatoria()
+let palabra = elegirPalabraAleatoria().toLowerCase()
 let letrasAdivinadas = []
 let intentos = intentosMaximos
 let mensaje = ocultarPalabra(palabra, letrasAdivinadas)
 gam.set(m.sender, { palabra, letrasAdivinadas, intentos })
 let text = `[ ❔ ]  Adivina la siguiente palabra:\n\n> *Palabra:*\n${mensaje}\n\n• *Intentos* : ${intentos}`
-conn.sendMessage(m.chat, { text: text }, { quoted: m })
+await conn.sendMessage(m.chat, { text: text }, { quoted: m })
 }
 
 handler.before = async (m, { conn }) => {
-let users = global.db.data.users[m.sender]
+if (!m.text || m.fromMe) return
 let juego = gam.get(m.sender)
 if (!juego) return
 let { palabra, letrasAdivinadas, intentos } = juego
-if (m.text.length === 1 && m.text.match(/[a-zA-Z]/)) {
-let letra = m.text.toLowerCase()
+const txt = m.text.trim()
+if (txt.length === 1 && /^[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]$/.test(txt)) {
+let letra = txt.toLowerCase()
 if (!letrasAdivinadas.includes(letra)) {
 letrasAdivinadas.push(letra)
 if (!palabra.includes(letra)) {
@@ -82,17 +83,13 @@ intentos--
 }
 let mensaje = ocultarPalabra(palabra, letrasAdivinadas)
 let respuesta = juegoTerminado(m.sender, mensaje, palabra, letrasAdivinadas, intentos)
-if (respuesta.includes("¡Perdiste!") || respuesta.includes("¡Ganaste!")) {
-conn.reply(m.chat, respuesta, m)
+if (respuesta.includes("Has perdido") || respuesta.includes("¡Has ganado!")) {
+await conn.sendMessage(m.chat, { text: respuesta }, { quoted: m })
 } else {
 gam.set(m.sender, { palabra, letrasAdivinadas, intentos })
-conn.sendMessage(m.chat, { text: respuesta + `\n\n• *Intentos* : ${intentos}` }, { quoted: m })
+await conn.sendMessage(m.chat, { text: respuesta + `\n\n• *Intentos* : ${intentos}` }, { quoted: m })
 }
-} else {
-let mensaje = ocultarPalabra(palabra, letrasAdivinadas);
-let respuesta = juegoTerminado(m.sender, mensaje, palabra, letrasAdivinadas, intentos)
-conn.sendMessage(m.chat, { text: respuesta }, { quoted: m })
-gam.delete(m.sender)
+return true
 }
 }
 

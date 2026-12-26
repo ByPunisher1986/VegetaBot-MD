@@ -1,13 +1,35 @@
 import util from 'util'
 import path from 'path'
+import fs from 'fs'
+import fetch from 'node-fetch'
+
+const audioAvailabilityCache = new Map()
+async function isRemoteReachable(url) {
+  if (!/^https?:\/\//i.test(url)) return fs.existsSync(url)
+  if (audioAvailabilityCache.has(url)) return audioAvailabilityCache.get(url)
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 5000)
+  try {
+    const res = await fetch(url, { method: 'HEAD', signal: ctrl.signal })
+    const ok = res.ok
+    audioAvailabilityCache.set(url, ok)
+    return ok
+  } catch {
+    audioAvailabilityCache.set(url, false)
+    return false
+  } finally {
+    clearTimeout(t)
+  }
+}
 
 let handler = (m) => m
 handler.all = async function (m) {
 let chat = global.db.data.chats[m.chat]
-if (m.isBot || m.sender.includes('bot') || m.sender.includes('Bot')) return true
-if (chat.isBanned) return
+if (!chat || !m.text) return !0
+if (m.isBot || String(m.sender || '').includes('bot') || String(m.sender || '').includes('Bot')) return true
+if (chat.isBanned) return !0
 if (m.fromMe) return !0
-if (!db.data.chats[m.chat].fAudios) return
+if (!chat.fAudios) return !0
 
 const audioMap = [
 
@@ -233,12 +255,11 @@ let matchedAudio = audioMap.find((audio) => audio.regex.test(m.text))
 
 if (matchedAudio) {
 try {
-this.sendPresenceUpdate('recording', m.chat)
-this.sendFile(m.chat, matchedAudio.url, 'goku.mp3', null, m, true, { type: 'audioMessage', ptt: true })
-  //sendMessage(m.chat, {audio: {url: matchedAudio.url}, fileName: 'error.mp3', mimetype: 'audio/mp4', ptt: true}, {quoted: m})
+if (!(await isRemoteReachable(matchedAudio.url))) return !0
+await this.sendPresenceUpdate('recording', m.chat).catch(() => {})
+await this.sendFile(m.chat, matchedAudio.url, 'goku.mp3', null, m, true, { type: 'audioMessage', ptt: true })
 } catch (e) {
-console.error(e)
-} finally {
+console.error('[random-audios]', e?.message || e)
 }
 }
 

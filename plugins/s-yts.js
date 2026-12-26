@@ -31,9 +31,15 @@ caption += `⧡ *Vistas* : ${toNum(v.views)}\n\n\n`
 
 caption += `> ${textbot}`
 
-const thumbYoutu = (await conn.getFile(videos[0].thumbnail))?.data
-await conn.sendMessage(m.chat, { text: caption, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ YouTube : Search ⧿", body: botname, thumbnail: thumbYoutu, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-//await conn.sendMessage(m.chat, { image: { url: videos[0].thumbnail }, caption }, { quoted: m })
+try {
+if (videos[0]?.thumbnail) {
+await conn.sendMessage(m.chat, { image: { url: videos[0].thumbnail }, caption }, { quoted: m })
+} else {
+await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
+}
+} catch {
+await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
+}
 
 await m.react('✅')
 } catch (e) {

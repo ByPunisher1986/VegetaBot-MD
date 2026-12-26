@@ -13,15 +13,16 @@ let sanitizedRepo = repo.replace(/.git$/, '')
 let repoUrl = `https://api.github.com/repos/${user}/${sanitizedRepo}`
 let zipUrl = `https://api.github.com/repos/${user}/${sanitizedRepo}/zipball`
 await m.react("⏰")
-const thumb = Buffer.from(await (await fetch(`${global.toruImg}`)).arrayBuffer())
 try {
 let [repoResponse, zipResponse] = await Promise.all([
 fetch(repoUrl),
 fetch(zipUrl),
 ])
-let repoData = await repoResponse.json()
-let filename = zipResponse.headers.get('content-disposition').match(/attachment; filename=(.*)/)[1]
-let type = zipResponse.headers.get('content-type')
+if (!zipResponse.ok) throw new Error(`Repositorio no encontrado o privado (HTTP ${zipResponse.status}).`)
+let repoData = await repoResponse.json().catch(() => ({}))
+const disp = zipResponse.headers.get('content-disposition') || ''
+const fnMatch = disp.match(/attachment;\s*filename=(.*)/i)
+let filename = fnMatch?.[1]?.replace(/["']/g, '') || `${sanitizedRepo}.zip`
 let txt = `· ┄ · ⊸ 𔓕 *GitHub  :  Download*
 
 \t＃ Usuario  :  *${user}*
@@ -31,13 +32,8 @@ let txt = `· ┄ · ⊸ 𔓕 *GitHub  :  Download*
 📍  *Descripcion:* ${repoData.description || 'No tiene descripcion.'}
 
 > ${textbot}`
-await await conn.sendMessage(m.chat, { text: txt, mentions: [m.sender], contextInfo: { externalAdReply: { 
-title: "⧿ GitHub : Download ⧿", 
-body: botname, 
-thumbnail: thumb, 
-sourceUrl: null, 
-mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
-conn.sendFile(m.chat, await zipResponse.buffer(), filename, `${botname}\n> ${textbot}`, m)
+await conn.sendMessage(m.chat, { text: txt }, { quoted: m })
+await conn.sendFile(m.chat, await zipResponse.buffer(), filename, `${botname}\n> ${textbot}`, m)
 await m.react("✅")
 } catch (e) {
 await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })

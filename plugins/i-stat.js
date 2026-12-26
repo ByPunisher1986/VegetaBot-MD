@@ -71,19 +71,7 @@ let response = `· ┄ · ⊸ 𔓕 *Status  :  Test*
 
 > ${textbot}`
 
-await conn.sendMessage(m.chat, {
-text: response,
-mentions: [m.sender],
-...(thumb ? {
-contextInfo: {
-externalAdReply: {
-title: botname,
-body: textbot,
-thumbnail: thumb,
-sourceUrl: null,
-mediaType: 1,
-renderLargerThumbnail: false
-}}} : {})}, { quoted: m })
+await conn.sendMessage(m.chat, { text: response }, { quoted: m })
 }
 
 

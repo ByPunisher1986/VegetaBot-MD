@@ -8,9 +8,7 @@ if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione una petició
 await m.react("⏰")
 try {
 let respuesta = await askFreeAI(text, 'dolphin')
-await conn.sendMessage(m.chat, { text: respuesta, 
-contextInfo: { forwardingScore: 1, isForwarded: false, 
-externalAdReply: { showAdAttribution: false, renderLargerThumbnail: false, title: "Dolphin AI", body: botname, containsAutoReply: true, mediaType: 1, thumbnailUrl: "https://files.catbox.moe/1cotdr.jpg", sourceUrl: null }}}, { quoted: m })
+await conn.sendMessage(m.chat, { text: respuesta }, { quoted: m })
 await m.react("✅")
 } catch (error) {
 conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m })

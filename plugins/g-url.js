@@ -1,12 +1,12 @@
 import fetch from 'node-fetch'
-let handler = async (m, { conn }) => {
+let handler = async (m, { conn, groupMetadata }) => {
 if (!global.db.data.chats[m.chat].fGrupos && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ grupos ]* estan desactivados...` }, { quoted: m })
 }
 
 try {
 const group = m.chat
-const metadata = await conn.groupMetadata(group)
+const metadata = groupMetadata?.id ? groupMetadata : await conn.groupMetadata(group)
 const invite = 'https://chat.whatsapp.com/' + await conn.groupInviteCode(group)
 const owner = metadata.owner ? '@' + metadata.owner.split('@')[0] : 'No disponible'
 const desc = metadata.desc || "sin descripción."

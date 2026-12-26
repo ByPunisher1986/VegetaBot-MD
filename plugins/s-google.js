@@ -59,9 +59,7 @@ replyMessage += `⧡ *Desc* : ${item.description}\n`;
 replyMessage += `⧡ *URL* : ${item.url}\n\n\n`;
 });
 replyMessage += `> ${textbot}`;
-let thumb = null;
-try { thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/zdwlml.jpg`)).arrayBuffer()); } catch {}
-await conn.sendMessage(m.chat, { text: replyMessage, mentions: [m.sender], ...(thumb ? { contextInfo: { externalAdReply: { title: "⧿ Google : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false } } } : {}) }, { quoted: m });
+await conn.sendMessage(m.chat, { text: replyMessage }, { quoted: m });
 await m.react("✅");
 } catch (error) {
 conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m });

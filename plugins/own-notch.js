@@ -4,11 +4,10 @@ let ch, imagen, xd
 if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione un texto para el canal.\n\n\t⚶ Por ejemplo:\n*${usedPrefix + command}* Hola, este es un nuevo anuncio.` }, { quoted: m })
 try {
 await m.react("⏰")
-ch = `120363424098891946@newsletter`
+ch = global.ch?.ch1 || `120363424098891946@newsletter`
 xd = `${text}`
-imagen = Buffer.from(await (await fetch(`${global.toruCh}`)).arrayBuffer())
-await conn.sendMessage(ch, { text: xd, mentions: [m.sender], contextInfo: { externalAdReply: { title: "¡Hola!", body: botname, thumbnail: imagen, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, m)
-await conn.reply(m.chat, `Success`, m)
+await conn.sendMessage(ch, { text: xd })
+await conn.sendMessage(m.chat, { text: `✓ Anuncio enviado al canal.` }, { quoted: m })
 await m.react("✅")
 } catch (e) {
 await conn.sendMessage(m.chat, { text: `${e.message}` }, { quoted: m })

@@ -53,15 +53,16 @@ global.botcanal = "https://whatsapp.com/channel/0029VaSZsS14Y9lhQYCFvO0w"
 global.botgrupo = ""
 global.botgroup = global.botgrupo
 global.textbot = "« ᴀɪ-ᴅʀɪᴠᴇɴ ᴡʜᴀᴛsᴀᴘᴘ ᴇxᴘᴇʀɪᴇɴᴄᴇ »"
-global.gokuImg = "https://od.lk/s/NTZfNDc2MzMxMDJf/menu2_GokuBot.jpg"
+global.gokuImg = "https://files.catbox.moe/3rhs2g.jpg"
 global.toruImg = global.gokuImg
-global.gokuMenu = "https://od.lk/s/NTZfNDc2MzMwOTdf/menu_GokuBot.jpg"
+global.gokuMenu = "https://files.catbox.moe/m63ros.jpg"
 global.currency = "GokuCoins"
 global.currency2 = "Tickes"
 global.emoji = "🐲"
 global.toem = "🐉"
 global.toem2 = "🔖"
-global.toruCh = "https://raw.githubusercontent.com/nulswa/files/main/uploads/temporal/7bb11ded912219f6.jpg"
+global.toruCh = "https://files.catbox.moe/9b9myu.jpg"
+global.anuncios = global.anuncios || "📍 No hay anuncios registrados aún."
 
 global.ch = {
 ch1: "120363148987849046@newsletter",

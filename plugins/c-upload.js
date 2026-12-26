@@ -15,8 +15,7 @@ let uploadXd = `\t\t【  UPLOAD  :  FILES  】
 \t⧡ *${usedPrefix}catbox* (todas las extensiones)
 
 > ${textbot}`
-const thumb = Buffer.from(await (await fetch(`${global.toruImg}`)).arrayBuffer())
-await conn.sendMessage(m.chat, { text: uploadXd, mentions: [m.sender], contextInfo: { externalAdReply: { title: "々  UPLOAD  :  FILES  々", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
+await conn.sendMessage(m.chat, { text: uploadXd }, { quoted: m })
 } catch (error) {
 await conn.sendMessage(m.chat, { text: `${error.message}` }, { quoted: m })
 }}

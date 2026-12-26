@@ -29,9 +29,7 @@ textMsg += `⧡ *${i + 1}* : ${item.title}
 ⧡ *Enlace* : ${item.url}\n\n`;
 });
 textMsg += `> ${textbot}`;
-let thumb = null;
-try { thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/e3065p.jpg`)).arrayBuffer()); } catch {}
-await conn.sendMessage(m.chat, { text: textMsg, mentions: [m.sender], ...(thumb ? { contextInfo: { externalAdReply: { title: "⧿ AppleMusic : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false } } } : {}) }, { quoted: m });
+await conn.sendMessage(m.chat, { text: textMsg }, { quoted: m });
 await m.react("✅");
 } catch (err) {
 console.error(err);

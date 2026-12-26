@@ -10,7 +10,9 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
 if (!m.messageStubType || !m.isGroup) return
 const fkontak = { "key": { "participants":"0@s.whatsapp.net", "remoteJid": "status@broadcast", "fromMe": false, "id": "Halo" }, "message": { "contactMessage": { "vcard": `BEGIN:VCARD\nVERSION:3.0\nN:Sy;Bot;;;\nFN:y\nitem1.TEL;waid=${m.sender.split('@')[0]}:${m.sender.split('@')[0]}\nitem1.X-ABLabel:Ponsel\nEND:VCARD` }}, "participant": "0@s.whatsapp.net"}  
 let chat = global.db.data.chats[m.chat]
-let usuario = `@${m.sender.split`@`[0]}`
+if (!chat?.detect) return
+const senderId = String(m.sender || '')
+let usuario = `@${senderId.split`@`[0]}`
 let pp = await conn.profilePictureUrl(m.chat, 'image').catch(_ => null) || global.gokuImg
 
 if (!m.messageStubParameters || !Array.isArray(m.messageStubParameters)) {
@@ -27,7 +29,7 @@ admingp = `*[ @${m.messageStubParameters[0] && m.messageStubParameters[0].split 
 noadmingp = `*[ @${m.messageStubParameters[0] && m.messageStubParameters[0].split ? m.messageStubParameters[0].split`@`[0] : '@user_toru'} ]* Fue descartado como administrador grupal.`
 
 if (chat.detect && m.messageStubType == 2) {
-const uniqid = (m.isGroup ? m.chat : m.sender).split('@')[0]
+const uniqid = (m.isGroup ? m.chat : senderId).split('@')[0]
 const sessionPath = global.sessions || './Sessions/Principal'
 if (existsSync(sessionPath)) {
 for (const file of await fs.readdir(sessionPath)) {
@@ -41,22 +43,26 @@ console.log(`${chalk.yellow.bold('[ Archivo Eliminado ]')} ${chalk.greenBright(`
 )}}}}
 
 } else if (chat.detect && m.messageStubType == 21) {
-await this.sendMessage(m.chat, { text: nombre, mentions: [m.sender] }, m)  
+await this.sendMessage(m.chat, { text: nombre, mentions: [senderId] }, { quoted: m })  
 } else if (chat.detect && m.messageStubType == 22) {
-await this.sendMessage(m.chat, { image: { url: pp }, caption: foto, mentions: [m.sender] }, m)
+try {
+await this.sendMessage(m.chat, { image: { url: pp }, caption: foto, mentions: [senderId] }, { quoted: m })
+} catch {
+await this.sendMessage(m.chat, { text: foto, mentions: [senderId] }, { quoted: m })
+}
 } else if (chat.detect && m.messageStubType == 23) {
-await this.sendMessage(m.chat, { text: newlink, mentions: [m.sender] }, m)
+await this.sendMessage(m.chat, { text: newlink, mentions: [senderId] }, { quoted: m })
 } else if (chat.detect && m.messageStubType == 25) {
-await this.sendMessage(m.chat, { text: edit, mentions: [m.sender] }, m)  
+await this.sendMessage(m.chat, { text: edit, mentions: [senderId] }, { quoted: m })  
 } else if (chat.detect && m.messageStubType == 26) {
-await this.sendMessage(m.chat, { text: status, mentions: [m.sender] }, m)  
+await this.sendMessage(m.chat, { text: status, mentions: [senderId] }, { quoted: m })  
 } else if (chat.detect && m.messageStubType == 29) {
 if (m.messageStubParameters[0]) {
-await this.sendMessage(m.chat, { text: admingp, mentions: [`${m.sender}`,`${m.messageStubParameters[0]}`] }, m)
+await this.sendMessage(m.chat, { text: admingp, mentions: [senderId, `${m.messageStubParameters[0]}`] }, { quoted: m })
 }
 } else if (chat.detect && m.messageStubType == 30) {
 if (m.messageStubParameters[0]) {
-await this.sendMessage(m.chat, { text: noadmingp, mentions: [`${m.sender}`,`${m.messageStubParameters[0]}`] }, m)
+await this.sendMessage(m.chat, { text: noadmingp, mentions: [senderId, `${m.messageStubParameters[0]}`] }, { quoted: m })
 }
 } else {
 if (m.messageStubType == 2) return

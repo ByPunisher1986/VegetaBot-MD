@@ -39,9 +39,7 @@ const caption = `· ┄ · ⊸ 𔓕 *Mediafire  :  Download*
 \t＃ *Paquete* : ${fileMime}
 
 > ${textbot}`.trim()
-let thumb = null
-try { thumb = Buffer.from(await (await fetch(`https://files.catbox.moe/293guw.jpg`)).arrayBuffer()) } catch {}
-await conn.sendMessage(m.chat, { text: caption, mentions: [m.sender], ...(thumb ? { contextInfo: { externalAdReply: { title: "⧿ Mediafire : Download ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false } } } : {}) }, { quoted: m })
+await conn.sendMessage(m.chat, { text: caption }, { quoted: m })
 await conn.sendFile(m.chat, fileUrl, fileTitle, `${botname}\n> ${textbot}`, m, null, {mimetype: fileMime, asDocument: true})
 await m.react('✅')
 } catch (e) {

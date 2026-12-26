@@ -18,13 +18,21 @@ teks += `⚶ @${mem.id.split('@')[0]}\n`;
 }
 teks += `\n> ${textbot}`;
 
-const imgUrl = global.gokuMenu;
+const imgUrl = global.gokuMenu || global.gokuImg;
+const mentions = participants.map((a) => a.id).filter(Boolean);
 
-await conn.sendMessage(m.chat, { 
-image: { url: imgUrl }, 
-caption: teks, 
-mentions: participants.map((a) => a.id) 
-});
+try {
+if (imgUrl) {
+await conn.sendMessage(m.chat, {
+image: { url: imgUrl },
+caption: teks,
+mentions
+}, { quoted: m });
+return;
+}
+} catch {}
+
+await conn.sendMessage(m.chat, { text: teks, mentions }, { quoted: m });
 };
 
 handler.command = ['invocar', 'todos', 'tags', 'tagall'];

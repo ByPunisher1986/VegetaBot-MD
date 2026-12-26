@@ -1,138 +1,72 @@
 import { sticker } from '../lib/sticker.js'
+import fetch from 'node-fetch'
+
+const stickerUrlCache = new Map()
+async function pickWorkingUrl(list) {
+  const candidates = [...list].sort(() => Math.random() - 0.5)
+  for (const url of candidates.slice(0, 3)) {
+    if (stickerUrlCache.has(url)) {
+      if (stickerUrlCache.get(url)) return url
+      continue
+    }
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), 4000)
+    try {
+      const res = await fetch(url, { method: 'HEAD', signal: ctrl.signal })
+      stickerUrlCache.set(url, res.ok)
+      if (res.ok) return url
+    } catch {
+      stickerUrlCache.set(url, false)
+    } finally {
+      clearTimeout(t)
+    }
+  }
+  return null
+}
+
+async function sendAutoSticker(conn, m, list, nombre, nombre2) {
+  try {
+    const url = await pickWorkingUrl(list)
+    if (!url) return
+    const stiker = await sticker(null, url, nombre, nombre2)
+    await delay(2000)
+    if (stiker) await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
+  } catch {}
+}
+
 let handler = async (m, {conn}) => {
 
-if (db.data.chats[m.chat].fAutoStick) {
-let nombre = "𝐆𝐨𝐤𝐮𝐁𝐨𝐭" //nombre del sticker en config.js
-let nombre2 = "𝐁𝐲 𝐉𝐮𝐚𝐧𝟏𝟗𝟖𝟔" //nombre del sticker en config.js
+if (global.db.data.chats[m.chat]?.fAutoStick) {
+let nombre = global.packsticker || "𝐆𝐨𝐤𝐮𝐁𝐨𝐭"
+let nombre2 = global.packsticker2 || "𝐁𝐲 𝐉𝐮𝐚𝐧𝟏𝟗𝟖𝟔"
 
-//Sticker de hola
-if (/^hola|👋|👋🏼|👋🏽|👋🏾|👋🏿$/i.test(m.text)) {
-let stiker = await sticker(null, hola[Math.floor(Math.random() * hola.length)], nombre, nombre2) //Cambia "hola" por otro constante si copias este.
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
+const triggers = [
+  [/^hola|👋|👋🏼|👋🏽|👋🏾|👋🏿$/i, hola],
+  [/^alegre|😊|😀$/i, alegre],
+  [/^amor|🥰|😍|🫶|❤️|😚$/i, amor],
+  [/^baile$/i, baile],
+  [/^comida|voy a comer|estoy comiendo|comiendo|🥝|🥑|🥔|🥞|🥖|🥐|🍥|🥮|🍩|🥧|🍛|🍪|🎂|🍰|🧁$/i, comida],
+  [/^enfadado|😠|😤|😡$/i, enfadado],
+  [/^guantazo$/i, guantazo],
+  [/^llorar|😭|😥|😢$/i, llorar],
+  [/^miedo|😱$/i, miedo],
+  [/^mondongo$/i, mondongo],
+  [/^ok|👍|🆗|👌$/i, ok],
+  [/^papus$/i, papus],
+  [/^payaso$/i, payaso],
+  [/^pelea|🤜|🤛$/i, pelea],
+  [/^🤔|pienso$/i, pienso],
+  [/^risa|🤣|😂|😄|😁|😊$/i, risa],
+  [/^triste|☹️|🙁$/i, triste],
+  [/^vacilon$/i, vacilon],
+]
+
+for (const [rx, list] of triggers) {
+  if (rx.test(m.text)) {
+    await sendAutoSticker(conn, m, list, nombre, nombre2)
+    break
+  }
 }
-
-//Copia y pega.
-if (/^alegre|😊|😀$/i.test(m.text)) {
-let stiker = await sticker(null, alegre[Math.floor(Math.random() * alegre.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
- }
-
-if (/^amor|🥰|😍|🫶|❤️|😚$/i.test(m.text)) {
-let stiker = await sticker(null, amor[Math.floor(Math.random() * amor.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
- }
-
-if (/^baile$/i.test(m.text)) {
-let stiker = await sticker(null, baile[Math.floor(Math.random() * baile.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^comida|voy a comer|estoy comiendo|comiendo|🥝|🥑|🥔|🥞|🥖|🥐|🍥|🥮|🍩|🥧|🍛|🍪|🎂|🍰|🧁$/i.test(m.text)) {
-let stiker = await sticker(null, comida[Math.floor(Math.random() * comida.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^enfadado|😠|😤|😡$/i.test(m.text)) {
-let stiker = await sticker(null, enfadado[Math.floor(Math.random() * enfadado.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-} 
-
-if (/^guantazo$/i.test(m.text)) {
-let stiker = await sticker(null, guantazo[Math.floor(Math.random() * guantazo.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^llorar|😭|😥|😢$/i.test(m.text)) {
-let stiker = await sticker(null, llorar[Math.floor(Math.random() * llorar.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^miedo|😱$/i.test(m.text)) {
-let stiker = await sticker(null, miedo[Math.floor(Math.random() * miedo.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^mondongo$/i.test(m.text)) {
-let stiker = await sticker(null, mondongo[Math.floor(Math.random() * mondongo.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
- 
-if (/^ok|👍|🆗|👌$/i.test(m.text)) {
-let stiker = await sticker(null, ok[Math.floor(Math.random() * ok.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^papus$/i.test(m.text)) {
-let stiker = await sticker(null, papus[Math.floor(Math.random() * papus.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-} 
-
-if (/^payaso$/i.test(m.text)) {
-let stiker = await sticker(null, payaso[Math.floor(Math.random() * payaso.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^pelea|🤜|🤛$/i.test(m.text)) {
-let stiker = await sticker(null, pelea[Math.floor(Math.random() * pelea.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^🤔|pienso$/i.test(m.text)) {
-let stiker = await sticker(null, pienso[Math.floor(Math.random() * pienso.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^risa|🤣|😂|😄|😁|😊$/i.test(m.text)) {
-let stiker = await sticker(null, risa[Math.floor(Math.random() * risa.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-}
-
-if (/^triste|☹️|🙁$/i.test(m.text)) {
-let stiker = await sticker(null, triste[Math.floor(Math.random() * triste.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-} 
-
-if (/^vacilon$/i.test(m.text)) {
-let stiker = await sticker(null, vacilon[Math.floor(Math.random() * vacilon.length)], nombre, nombre2)
-await delay(3 * 3000)
-if (stiker)
-await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
-} 
- 
 }}
 handler.customPrefix = /^(?:hola|👋|👋🏼|👋🏽|👋🏾|👋🏿|pelea|🤜|🤛|comida|voy a comer|estoy comiendo|comiendo|🥝|🥑|🥔|🥞|🥖|🥐|🍥|🥮|🍩|🥧|🍛|🍪|🎂|🍰|🧁|enfadado|😡|😠|😤|😭|😥|😢|😱|👍|🆗|👌|alegre|😊|😀|guantazo|amor|🥰|😍|🫶|❤️|😚|baile|llorar|miedo|ok|papus|payaso|pienso|🤔|risa|🤣|😂|😄|😁|triste|☹️|🙁|vacilon|mondongo)$/i
 handler.command = new RegExp()

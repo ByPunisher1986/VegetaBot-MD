@@ -8,6 +8,7 @@ if (!text) return conn.sendMessage(m.chat, { text: `ᗢ Proporcione el nombre de
 try {
 await m.react("⏰")
 let searchA = await search(text)
+if (!searchA?.length) return conn.sendMessage(m.chat, { text: `No se encontraron resultados para *${text}*.` }, { quoted: m })
 let data5 = await download(searchA[0].id)
 let apkResultado = `· ┄ · ⊸ 𔓕 *Apk  :  Search*
 
@@ -17,8 +18,15 @@ let apkResultado = `· ┄ · ⊸ 𔓕 *Apk  :  Search*
 \t＃ *Paquete* : ${data5.package}
 
 > ${textbot}`
-const thumb = (await conn.getFile(data5.icon))?.data
-await conn.sendMessage(m.chat, { text: apkResultado, mentions: [m.sender], contextInfo: { externalAdReply: { title: "⧿ Apk : Search ⧿", body: botname, thumbnail: thumb, sourceUrl: null, mediaType: 1, renderLargerThumbnail: false }}}, { quoted: m })
+try {
+if (data5.icon) {
+await conn.sendMessage(m.chat, { image: { url: data5.icon }, caption: apkResultado }, { quoted: m })
+} else {
+await conn.sendMessage(m.chat, { text: apkResultado }, { quoted: m })
+}
+} catch {
+await conn.sendMessage(m.chat, { text: apkResultado }, { quoted: m })
+}
 if (data5.size.includes('GB') || data5.size.replace(' MB', '') > 999) {
 await m.react("💾")
 return await conn.sendMessage(m.chat, { text: `📍  El archivo es demasiado pesado para descargar.\n- El limite maximo de descarga es de 999MB.` }, { quoted: m })
