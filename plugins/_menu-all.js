@@ -10,8 +10,8 @@ const rawUserId = String(m.sender || '').split('@')[0]
 const name = m.pushName || (await conn.getName(m.sender)) || rawUserId
 const premium = user.premium ? '✓' : '✘'
 const torucoin = user.torucoin || 0
-const totalreg = Object.keys(global.db.data.users).length
-const groupUserCount = m.isGroup ? participants.length : '-'
+const totalreg = Object.keys(global.db.data.users || {}).length
+const groupUserCount = m.isGroup ? (Array.isArray(participants) ? participants.length : 0) : '-'
 const groupsCount = Object.values(conn.chats || {}).filter(v => typeof v?.id === 'string' && v.id.endsWith('@g.us')).length
 const uptime = clockString(process.uptime() * 1000)
 const dFormato = new Date(Date.now() + 3600000)
@@ -20,7 +20,7 @@ const locale = 'es-AR'
 const dia = fecha.toLocaleDateString(locale, { weekday: 'long' })
 const fechaTxt = fecha.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })
 const hora = `${moment.tz('America/Buenos_Aires').format('HH:mm:ss')}`
-const totalCommands = Object.keys(global.plugins).length
+const totalCommands = Object.keys(global.plugins || {}).length
 const userId = rawUserId
 let pais = 'Desconocido'
 try {

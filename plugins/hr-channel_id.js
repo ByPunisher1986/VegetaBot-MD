@@ -18,7 +18,7 @@ let chMdmx = `· ┄ · ⊸ 𔓕 *Info  :  Canal*
 ⧡ Seguidores : *${res.subscribers.toLocaleString()}* en total.
 ⧡ Verificación : *${res.verification === "VERIFIED" ? "Si." : "No."}*`;
 await conn.sendMessage(m.chat, { text: chMdmx }, { quoted: m });
-conn.sendMessage(m.chat, { text: res.id }, m );
+await conn.sendMessage(m.chat, { text: res.id }, { quoted: m });
 await m.react("✅");
 } catch (error) {
 console.error(error);

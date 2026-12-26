@@ -1,6 +1,22 @@
 import fetch from 'node-fetch'
-const handler = async (m, { conn, command, args, usedPrefix, text }) => {
-if (!global.db.data.chats[m.chat].fInformation && m.isGroup) {
+const handler = async (m, { conn: rawConn, command, args, usedPrefix, text }) => {
+const conn = Object.create(rawConn)
+conn.sendMessage = async (jid, content, opts) => {
+  const safeOpts = opts?.key ? { quoted: opts } : opts
+  const mediaUrl = content?.image?.url || content?.video?.url || ''
+  if (typeof mediaUrl === 'string' && /od\.lk/i.test(mediaUrl) && content?.caption) {
+    return rawConn.sendMessage(jid, { text: content.caption, ...(content.mentions ? { mentions: content.mentions } : {}) }, safeOpts)
+  }
+  try {
+    return await rawConn.sendMessage(jid, content, safeOpts)
+  } catch (err) {
+    if (content?.caption) {
+      return rawConn.sendMessage(jid, { text: content.caption, ...(content.mentions ? { mentions: content.mentions } : {}) }, safeOpts)
+    }
+    throw err
+  }
+}
+if (!global.db.data.chats[m.chat]?.fInformation && m.isGroup) {
 return conn.sendMessage(m.chat, { text: `📍  Los comandos de *[ información ]* estan desactivados...` }, { quoted: m })
 }
 

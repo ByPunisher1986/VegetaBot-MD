@@ -22,9 +22,9 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
     await m.react('⏰')
     const caption = `${global.botname || 'VegetaBot'}\n> ${global.textbot || ''}`
 
-    const mediaList = await fetchFxTwitter(url).catch(() => [])
-    if (mediaList.length) {
-      for (const media of mediaList.slice(0, 6)) {
+    const fx = await fetchFxTwitter(url).catch(() => ({ tweetFound: false, items: [] }))
+    if (fx.items.length) {
+      for (const media of fx.items.slice(0, 6)) {
         if (media.type === 'photo') {
           await conn.sendMessage(m.chat, { image: { url: media.url }, caption }, { quoted: m })
         } else {
@@ -34,13 +34,16 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
       await m.react('✅')
       return
     }
+    if (fx.tweetFound) {
+      return conn.sendMessage(m.chat, { text: `📍 Esta publicación de X/Twitter no contiene videos ni imágenes.` }, { quoted: m })
+    }
 
     const buffer = await downloadGenericVideo(url)
     await conn.sendMessage(m.chat, { video: buffer, mimetype: 'video/mp4', caption }, { quoted: m })
     await m.react('✅')
   } catch (error) {
     console.error(error)
-    await conn.sendMessage(m.chat, { text: `${error?.message || error}` }, { quoted: m })
+    await conn.sendMessage(m.chat, { text: `📍 ${error?.message || error}` }, { quoted: m })
   }
 }
 
@@ -49,15 +52,16 @@ export default handler
 
 async function fetchFxTwitter(rawUrl) {
   const match = String(rawUrl).match(/(?:twitter\.com|x\.com)\/([^/\s]+)\/status\/(\d+)/i)
-  if (!match) return []
+  if (!match) return { tweetFound: false, items: [] }
   const [, user, statusId] = match
   const { data } = await axios.get(`https://api.fxtwitter.com/${user}/status/${statusId}`, {
     timeout: 12000,
     headers: { 'User-Agent': 'VegetaBot-MD/2.5' }
   })
   const tweet = data?.tweet
-  const media = tweet?.media
-  if (!media) return []
+  if (!tweet) return { tweetFound: false, items: [] }
+  const media = tweet.media
+  if (!media) return { tweetFound: true, items: [] }
   const items = []
   for (const v of media.videos || []) {
     if (v?.url) items.push({ type: 'video', url: v.url })
@@ -70,5 +74,5 @@ async function fetchFxTwitter(rawUrl) {
       if (a?.url) items.push({ type: a.type === 'photo' ? 'photo' : 'video', url: a.url })
     }
   }
-  return items
+  return { tweetFound: true, items }
 }
