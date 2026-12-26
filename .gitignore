@@ -2,6 +2,7 @@ node_modules/
 Sessions/
 database.json
 .env
+owners.local.json
 *.log
 npm-debug.log*
 tmp/*

@@ -2,16 +2,69 @@ import { watchFile, unwatchFile } from "fs"
 import chalk from "chalk"
 import axios from "axios"
 import { fileURLToPath } from "url"
+import path from "path"
 import fs from "fs"
 
+const __configDir = path.dirname(fileURLToPath(import.meta.url))
+
+function loadDotEnv(envPath) {
+  try {
+    if (!fs.existsSync(envPath)) return
+    const content = fs.readFileSync(envPath, "utf8")
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim()
+      if (!line || line.startsWith("#")) continue
+      const eqIdx = line.indexOf("=")
+      if (eqIdx <= 0) continue
+      const key = line.slice(0, eqIdx).trim()
+      let val = line.slice(eqIdx + 1).trim()
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1)
+      }
+      if (key && !(key in process.env)) {
+        process.env[key] = val
+      }
+    }
+  } catch (e) {
+    console.error("[config] Error leyendo .env:", e.message)
+  }
+}
+
+function parseNumberList(raw) {
+  if (!raw) return []
+  const list = Array.isArray(raw) ? raw : String(raw).split(/[,;\r\n]+/)
+  return [...new Set(list.map((v) => String(v).replace(/[^0-9]/g, "")).filter((v) => v.length >= 7))]
+}
+
+function loadLocalOwnersJson(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return null
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"))
+    return parsed && typeof parsed === "object" ? parsed : null
+  } catch (e) {
+    console.error("[config] Error leyendo owners.local.json:", e.message)
+    return null
+  }
+}
+
+loadDotEnv(path.join(__configDir, ".env"))
+const localOwners = loadLocalOwnersJson(path.join(__configDir, "owners.local.json"))
+
+// Owners por defecto (para cambiarlos sin tocar config.js y sin romper ,fix, usa .env -> OWNER_NUMBERS o owners.local.json)
+const DEFAULT_OWNERS = [ "5493873655135", "34686630246", "34636445091", "5493873634786", "573108625104", "51959842633", "51957626299" ]
+const envOwners = parseNumberList(process.env.OWNER_NUMBERS)
+const jsonOwners = parseNumberList(localOwners?.owner || localOwners?.owners)
+const envMods = parseNumberList(process.env.MOD_NUMBERS)
+const jsonMods = parseNumberList(localOwners?.mods)
+
 //Owner
-global.botNumber = ""
-global.owner = [ "5493873655135", "34686630246", "34636445091", "5493873634786", "573108625104", "51959842633", "51957626299" ]
+global.botNumber = String(process.env.BOT_NUMBER || localOwners?.botNumber || "").replace(/[^0-9]/g, "")
+global.owner = envOwners.length ? envOwners : (jsonOwners.length ? jsonOwners : DEFAULT_OWNERS)
 
 //Roles
-global.suittag = ["5493873655135"] 
+global.suittag = global.owner.length ? [global.owner[0]] : ["5493873655135"]
 global.prems = []
-global.mods = []
+global.mods = envMods.length ? envMods : jsonMods
 
 global.libreria = "mx-baileys"
 global.vs = "^2.5.6-lt"

@@ -25,6 +25,8 @@ const handler = async (m, { conn, isROwner }) => {
               line.includes('tmp/') ||
               line.includes('database.json') ||
               line.includes('Sessions/') ||
+              line.includes('.env') ||
+              line.includes('owners.local.json') ||
               line.includes('npm-debug.log')
             ) {
               return null
